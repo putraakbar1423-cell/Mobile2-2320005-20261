@@ -1,21 +1,58 @@
 import { homeStyles } from "../../styles/homestyles";
 import { Ionicons } from "@expo/vector-icons";
-import { router, useLocalSearchParams } from "expo-router";
-import { Alert, ScrollView, Text, TouchableOpacity, View } from "react-native";
+import { router } from "expo-router";
+import { useEffect, useState } from "react";
+import { Alert, ScrollView, Text, TouchableOpacity, View, ActivityIndicator } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
+import { getAuthSession, UserData } from "@/services/authService";
+
 export default function HomeScreen() {
-const { email } = useLocalSearchParams<{ email?: string }>();
-const handleMenuPress = (menuName: string, targetRoute?: string) => {
-if (targetRoute) {
-router.push(targetRoute as never);
-} else {
-Alert.alert(
-menuName,
-`Fitur ${menuName} siap dikembangkan pada tahapan modul berikutnya.`,
-);
-}
-};
-return (
+  const [user, setUser] = useState<UserData | null>(null);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    loadUserData();
+  }, []);
+
+  const loadUserData = async () => {
+    try {
+      const session = await getAuthSession();
+      if (session) {
+        setUser(session.user);
+      } else {
+        // Jika tidak ada session, redirect ke login
+        router.replace("/login");
+      }
+    } catch (error) {
+      console.log("Error loading user data:", error);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleMenuPress = (menuName: string, targetRoute?: string) => {
+    if (targetRoute) {
+      router.push(targetRoute as never);
+    } else {
+      Alert.alert(
+        menuName,
+        `Fitur ${menuName} siap dikembangkan pada tahapan modul berikutnya.`,
+      );
+    }
+  };
+
+  if (loading) {
+    return (
+      <SafeAreaView style={homeStyles.safeArea}>
+        <View style={{ flex: 1, justifyContent: "center", alignItems: "center" }}>
+          <ActivityIndicator size="large" color="#2563EB" />
+          <Text style={{ marginTop: 10, color: "#64748B" }}>Memuat data...</Text>
+        </View>
+      </SafeAreaView>
+    );
+  }
+
+  return (
 <SafeAreaView style={homeStyles.safeArea} edges={[]}>
 <ScrollView
 style={homeStyles.scrollContainer}
@@ -27,12 +64,15 @@ showsVerticalScrollIndicator={false}
 <View style={homeStyles.statusBadge}>
 <Ionicons name="checkmark-circle" size={15} color="#059669" />
 <Text style={homeStyles.statusBadgeText}>
-Berhasil Masuk (UI Mode)
+Login Berhasil
 </Text>
 </View>
 <Text style={homeStyles.greetingTitle}>Halo, Selamat Datang!</Text>
 <Text style={homeStyles.greetingEmail}>
-{email || "mahasiswa@kampus.ac.id"}
+{user?.name || "User"}
+</Text>
+<Text style={{ fontSize: 13, color: "#64748B", marginTop: 4 }}>
+{user?.email || ""}
 </Text>
 </View>
 {/* Menu Cepat Bergaya Marketplace */}

@@ -8,41 +8,74 @@ KeyboardAvoidingView,
 Platform,
 ScrollView,
 Alert,
+ActivityIndicator,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { Ionicons } from "@expo/vector-icons";
 import { router } from "expo-router";
-import { authStyles } from "../styles/authstyles";
+import { authStyles, authStylesExtended } from "../styles/authstyles";
+import { registerApi, saveAuthSession } from "@/services/authService";
 export default function RegisterScreen() {
 const [nama, setNama] = useState("");
 const [email, setEmail] = useState("");
+const [noHp, setNoHp] = useState("");
 const [password, setPassword] = useState("");
 const [confirmPassword, setConfirmPassword] = useState("");
 const [showPassword, setShowPassword] = useState(false);
 const [showConfirm, setShowConfirm] = useState(false);
+const [loading, setLoading] = useState(false);
+const [errorMessage, setErrorMessage] = useState<string | null>(null);
 const [focusedField, setFocusedField] = useState<
-"nama" | "email" | "password" | "confirm" | null
+"nama" | "email" | "no_hp" | "password" | "confirm" | null
 >(null);
-const handleRegister = () => {
-if (!nama.trim() || !email.trim() || !password.trim() || !confirmPassword.trim()) {
-Alert.alert("Pendaftaran Gagal", "Semua kolom formulir wajib diisi.");
-return;
-}
-if (password.length < 6) {
-Alert.alert("Kata Sandi Lemah", "Kata sandi minimal terdiri dari 6 karakter.");
-return;
-}
-if (password !== confirmPassword) {
-Alert.alert("Tidak Cocok", "Konfirmasi kata sandi tidak sama dengan kata sandi.");
-return;
-}
-// Catatan: Pada modul berikutnya, data ini akan dikirim sebagai JSON
-// ke endpoint POST /api/register Laravel 13.
-Alert.alert(
-"Pendaftaran Berhasil!",
-`Akun atas nama ${nama.trim()} siap digunakan. Silakan masuk melalui halaman Login.`,
-[{ text: "Ke Login", onPress: () => router.back() }]
-);
+const handleRegister = async () => {
+  setErrorMessage(null); // Reset error message
+  
+  if (!nama.trim() || !email.trim() || !noHp.trim() || !password.trim() || !confirmPassword.trim()) {
+    setErrorMessage("Semua kolom formulir wajib diisi.");
+    return;
+  }
+  
+  if (password.length < 6) {
+    setErrorMessage("Kata sandi minimal terdiri dari 6 karakter.");
+    return;
+  }
+  
+  if (password !== confirmPassword) {
+    setErrorMessage("Konfirmasi kata sandi tidak sama dengan kata sandi.");
+    return;
+  }
+
+  setLoading(true);
+  try {
+    console.log("Attempting register...", { nama, email, noHp });
+    const result = await registerApi({
+      name: nama.trim(),
+      email: email.trim(),
+      no_hp: noHp.trim(),
+      password,
+      password_confirmation: confirmPassword,
+    });
+
+    console.log("Register successful:", result);
+    
+    // Auto login setelah register berhasil
+    await saveAuthSession(result.user, result.token);
+    
+    // Redirect ke home
+    router.replace("/(tabs)/home");
+  } catch (error) {
+    console.log("Register error:", error);
+    const message =
+      error instanceof Error
+        ? error.message
+        : "Terjadi kesalahan saat mendaftar.";
+    
+    console.log("Setting error message:", message);
+    setErrorMessage(message);
+  } finally {
+    setLoading(false);
+  }
 };
 return (
 <SafeAreaView style={authStyles.safeArea}>
@@ -68,6 +101,39 @@ showsVerticalScrollIndicator={false}
 Lengkapi data diri Anda untuk mendaftarkan akun baru
 </Text>
 </View>
+
+{/* Error Message Banner */}
+{errorMessage && (
+<View
+style={{
+backgroundColor: "#FEE2E2",
+borderLeftWidth: 4,
+borderLeftColor: "#DC2626",
+padding: 14,
+borderRadius: 12,
+marginBottom: 16,
+flexDirection: "row",
+alignItems: "center",
+}}
+>
+<Ionicons name="alert-circle" size={22} color="#DC2626" />
+<Text
+style={{
+flex: 1,
+marginLeft: 10,
+fontSize: 13.5,
+color: "#991B1B",
+lineHeight: 20,
+}}
+>
+{errorMessage}
+</Text>
+<TouchableOpacity onPress={() => setErrorMessage(null)}>
+<Ionicons name="close" size={20} color="#991B1B" />
+</TouchableOpacity>
+</View>
+)}
+
 <View style={authStyles.card}>
 {/* Nama Lengkap */}
 <View style={authStyles.formGroup}>
@@ -92,6 +158,7 @@ value={nama}
 onChangeText={setNama}
 onFocus={() => setFocusedField("nama")}
 onBlur={() => setFocusedField(null)}
+editable={!loading}
 />
 </View>
 </View>
@@ -120,9 +187,40 @@ value={email}
 onChangeText={setEmail}
 onFocus={() => setFocusedField("email")}
 onBlur={() => setFocusedField(null)}
+editable={!loading}
 />
 </View>
 </View>
+
+{/* No HP */}
+<View style={authStyles.formGroup}>
+<Text style={authStyles.label}>Nomor HP</Text>
+<View
+style={[
+authStyles.inputWrapper,
+focusedField === "no_hp" && authStyles.inputWrapperFocused,
+]}
+>
+<Ionicons
+name="phone-portrait-outline"
+size={20}
+color={focusedField === "no_hp" ? "#2563EB" : "#64748B"}
+style={authStyles.inputIcon}
+/>
+<TextInput
+style={authStyles.input}
+placeholder="Contoh: 081234567890"
+placeholderTextColor="#94A3B8"
+keyboardType="phone-pad"
+value={noHp}
+onChangeText={setNoHp}
+onFocus={() => setFocusedField("no_hp")}
+onBlur={() => setFocusedField(null)}
+editable={!loading}
+/>
+</View>
+</View>
+
 {/* Password */}
 <View style={authStyles.formGroup}>
 <Text style={authStyles.label}>Kata Sandi</Text>
@@ -148,6 +246,7 @@ value={password}
 onChangeText={setPassword}
 onFocus={() => setFocusedField("password")}
 onBlur={() => setFocusedField(null)}
+editable={!loading}
 />
 <TouchableOpacity
 style={authStyles.eyeButton}
@@ -187,6 +286,7 @@ value={confirmPassword}
 onChangeText={setConfirmPassword}
 onFocus={() => setFocusedField("confirm")}
 onBlur={() => setFocusedField(null)}
+editable={!loading}
 />
 <TouchableOpacity
 style={authStyles.eyeButton}
@@ -201,12 +301,22 @@ color="#64748B"
 </View>
 </View>
 <TouchableOpacity
-style={authStyles.primaryButton}
+style={[
+authStyles.primaryButton,
+loading && authStylesExtended.primaryButtonDisabled,
+]}
 activeOpacity={0.85}
+disabled={loading}
 onPress={handleRegister}
 >
+{loading ? (
+<ActivityIndicator color="#FFFFFF" />
+) : (
+<>
 <Text style={authStyles.primaryButtonText}>Daftar Akun</Text>
 <Ionicons name="checkmark" size={19} color="#FFFFFF" />
+</>
+)}
 </TouchableOpacity>
 <View style={[authStyles.footerRow, { marginTop: 18 }]}>
 <Text style={authStyles.footerText}>Sudah memiliki akun?</Text>
