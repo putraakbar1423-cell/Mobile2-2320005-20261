@@ -380,36 +380,7 @@ export default function ProfilScreen() {
           {/* Profile Header Card */}
           <View style={styles.profileCard}>
             {/* Avatar */}
-            <TouchableOpacity
-              style={styles.avatarContainer}
-              onPress={() => {
-                if (Platform.OS === 'web') {
-                  // Web: langsung buka file picker (kamera native tidak support di expo web)
-                  handlePickPhoto("gallery");
-                } else {
-                  // Mobile: tampilkan pilihan kamera/galeri
-                  RNAlert.alert(
-                    "Ubah Foto Profil",
-                    "Pilih sumber foto",
-                    [
-                      {
-                        text: "Kamera",
-                        onPress: () => handlePickPhoto("camera"),
-                      },
-                      {
-                        text: "Galeri",
-                        onPress: () => handlePickPhoto("gallery"),
-                      },
-                      {
-                        text: "Batal",
-                        style: "cancel",
-                      },
-                    ],
-                    { cancelable: true }
-                  );
-                }
-              }}
-            >
+            <View style={styles.avatarContainer}>
               {user?.foto ? (
                 Platform.OS === 'web' ? (
                   <img 
@@ -445,14 +416,36 @@ export default function ProfilScreen() {
                   <ActivityIndicator color="#FFFFFF" size="small" />
                 </View>
               )}
-              <View style={styles.cameraIconBadge}>
-                <Ionicons name="camera" size={14} color="#FFFFFF" />
-              </View>
-            </TouchableOpacity>
+            </View>
 
             {/* User Info */}
             <Text style={styles.userName}>{user?.name || "Guest User"}</Text>
             <Text style={styles.userEmail}>{user?.email || ""}</Text>
+
+            {/* Photo Upload Buttons */}
+            <View style={styles.photoButtonsContainer}>
+              <TouchableOpacity
+                style={styles.photoButton}
+                onPress={() => handlePickPhoto("camera")}
+                disabled={uploadingPhoto}
+              >
+                <Ionicons name="camera" size={20} color="#4CAF50" />
+                <Text style={styles.photoButtonText}>Kamera</Text>
+              </TouchableOpacity>
+
+              <TouchableOpacity
+                style={styles.photoButton}
+                onPress={() => handlePickPhoto("gallery")}
+                disabled={uploadingPhoto}
+              >
+                <Ionicons name="images" size={20} color="#4CAF50" />
+                <Text style={styles.photoButtonText}>Galeri</Text>
+              </TouchableOpacity>
+            </View>
+
+            <Text style={styles.photoHint}>
+              JPG/PNG/WebP | Maks 5 MB | Otomatis dikonversi ke WebP ringan
+            </Text>
           </View>
 
           {/* Tab Selector */}
@@ -776,18 +769,35 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     alignItems: "center",
   },
-  cameraIconBadge: {
-    position: "absolute",
-    bottom: 0,
-    right: 0,
-    width: 28,
-    height: 28,
-    borderRadius: 14,
-    backgroundColor: "#4CAF50",
-    justifyContent: "center",
+  photoButtonsContainer: {
+    flexDirection: "row",
+    gap: 12,
+    marginTop: 16,
+    width: "100%",
+  },
+  photoButton: {
+    flex: 1,
+    flexDirection: "row",
     alignItems: "center",
-    borderWidth: 2,
-    borderColor: "#FFFFFF",
+    justifyContent: "center",
+    gap: 8,
+    backgroundColor: "#F0FDF4",
+    paddingVertical: 12,
+    paddingHorizontal: 16,
+    borderRadius: 10,
+    borderWidth: 1,
+    borderColor: "#4CAF50",
+  },
+  photoButtonText: {
+    fontSize: 14,
+    fontWeight: "600",
+    color: "#4CAF50",
+  },
+  photoHint: {
+    fontSize: 11,
+    color: "#9CA3AF",
+    textAlign: "center",
+    marginTop: 8,
   },
   userName: {
     fontSize: 18,
