@@ -41,7 +41,7 @@ export default function LoginScreen() {
       showSuccess("Login berhasil! Selamat datang 🎉");
       
       setTimeout(() => {
-        router.replace("/(tabs)/home");
+        router.replace("/(tabs)");
       }, 1000);
     } catch (error) {
       const message =

@@ -20,22 +20,11 @@ export default function RootLayout() {
         options={{ headerShown: false }}
       />
 
-      {/* Navigasi utama */}
+      {/* Navigasi utama tabs */}
       <Stack.Screen
         name="(tabs)"
         options={{
           headerShown: false,
-        }}
-      />
-
-      <Stack.Screen
-        name="home"
-        options={{
-          title: "Beranda Aplikasi",
-          headerBackVisible: false,
-          headerStyle: { backgroundColor: "#FFFFFF" },
-          headerTintColor: "#0F172A",
-          headerTitleStyle: { fontWeight: "700" },
         }}
       />
     </Stack>

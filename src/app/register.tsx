@@ -65,7 +65,7 @@ export default function RegisterScreen() {
       showSuccess("Registrasi berhasil! Selamat datang 🎉");
       
       setTimeout(() => {
-        router.replace("/(tabs)/home");
+        router.replace("/(tabs)");
       }, 1000);
     } catch (error) {
       const message =
