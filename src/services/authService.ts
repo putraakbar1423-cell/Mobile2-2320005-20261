@@ -1,6 +1,5 @@
 import { API_ENDPOINTS } from "@/config/api";
 import AsyncStorage from "@react-native-async-storage/async-storage";
-import { File } from "expo-file-system";
 import { Platform } from "react-native";
 
 const AUTH_TOKEN_KEY = "@putraapp_token";
@@ -281,12 +280,17 @@ export async function uploadProfilePhotoApi(
     const fileName = asset.fileName || `profile_${Date.now()}.${fallbackExt}`;
 
     if (Platform.OS === "web") {
+      // Web: convert URI to Blob
       const blobResponse = await fetch(asset.uri);
       const blob = await blobResponse.blob();
       formData.append("foto", blob, fileName);
     } else {
-      const file = new File(asset.uri);
-      formData.append("foto", file);
+      // Mobile: use URI directly (fetch will handle it)
+      formData.append("foto", {
+        uri: asset.uri,
+        name: fileName,
+        type: asset.mimeType || "image/jpeg",
+      } as any);
     }
 
     // PENTING: Jangan menuliskan header "Content-Type" manual saat mengirim FormData,
