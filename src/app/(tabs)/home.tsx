@@ -180,7 +180,7 @@ export default function HomeScreen() {
             <TouchableOpacity
               style={styles.menuItem}
               activeOpacity={0.7}
-              onPress={() => handleMenuPress("Profil", "/profil")}
+              onPress={() => handleMenuPress("Profil", "/(tabs)/profil")}
             >
               <View style={[styles.menuIcon, { backgroundColor: "#F3E8FF" }]}>
                 <Ionicons name="person" size={28} color="#A855F7" />

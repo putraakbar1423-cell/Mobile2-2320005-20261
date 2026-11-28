@@ -37,10 +37,13 @@ const MAX_PHOTO_BYTES = 5 * 1024 * 1024; // 5 MB
 const SafeView = Platform.OS === 'web' ? View : SafeAreaView;
 
 export default function ProfilScreen() {
+  console.log('=== ProfilScreen MOUNTED ===');
   const [user, setUser] = useState<UserData | null>(null);
   const [activeTab, setActiveTab] = useState<"profil" | "password">("profil");
   const [isLoading, setIsLoading] = useState(true);
   const { alert, showError, showSuccess, showWarning, showInfo, hideAlert } = useAlert();
+  
+  console.log('ProfilScreen state:', { user: user?.name, isLoading, activeTab });
 
   // State Form Update Profil
   const [name, setName] = useState("");
