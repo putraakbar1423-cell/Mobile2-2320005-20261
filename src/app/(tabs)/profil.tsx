@@ -11,7 +11,6 @@ import {
   UserData,
 } from "@/services/authService";
 import Alert from "@/components/Alert";
-import WebcamCapture from "@/components/WebcamCapture";
 import { useAlert } from "@/hooks/useAlert";
 import { Ionicons } from "@expo/vector-icons";
 import { Image } from "expo-image";
@@ -42,9 +41,6 @@ export default function ProfilScreen() {
   const [activeTab, setActiveTab] = useState<"profil" | "password">("profil");
   const [isLoading, setIsLoading] = useState(true);
   const { alert, showError, showSuccess, showWarning, showInfo, hideAlert } = useAlert();
-  
-  // Webcam modal state (web only)
-  const [showWebcam, setShowWebcam] = useState(false);
   
   console.log('ProfilScreen state:', { user: user?.name, isLoading, activeTab });
 
@@ -150,7 +146,7 @@ export default function ProfilScreen() {
     try {
       let permissionResult;
       
-      // Request permissions (mobile only)
+      // Request permissions (mobile only - web auto-handled by browser)
       if (Platform.OS !== 'web') {
         if (source === "camera") {
           permissionResult = await ImagePicker.requestCameraPermissionsAsync();
@@ -167,12 +163,6 @@ export default function ProfilScreen() {
         }
       }
 
-      // Web camera: open webcam modal
-      if (Platform.OS === 'web' && source === 'camera') {
-        setShowWebcam(true);
-        return;
-      }
-
       const pickerOptions: ImagePicker.ImagePickerOptions = {
         mediaTypes: ["images"],
         allowsEditing: true,
@@ -182,15 +172,13 @@ export default function ProfilScreen() {
 
       let result;
       
-      // Mobile: use native camera or gallery
-      if (Platform.OS !== 'web') {
-        if (source === "camera") {
-          result = await ImagePicker.launchCameraAsync(pickerOptions);
-        } else {
-          result = await ImagePicker.launchImageLibraryAsync(pickerOptions);
-        }
+      // Both web and mobile: use same API
+      if (source === "camera") {
+        // Web will show file picker with camera option
+        // Mobile will open native camera
+        result = await ImagePicker.launchCameraAsync(pickerOptions);
       } else {
-        // Web gallery: use file picker
+        // Gallery/file picker for both platforms
         result = await ImagePicker.launchImageLibraryAsync(pickerOptions);
       }
 
@@ -213,29 +201,6 @@ export default function ProfilScreen() {
           ? error.message 
           : "Tidak dapat memilih foto. Silakan coba lagi."
       );
-    }
-  };
-
-  const handleWebcamCapture = async (photoBlob: Blob) => {
-    try {
-      setShowWebcam(false);
-      
-      // Check size
-      if (photoBlob.size > MAX_PHOTO_BYTES) {
-        showError("Ukuran foto maksimal 5 MB. Silakan coba lagi dengan pencahayaan lebih rendah.");
-        return;
-      }
-
-      // Convert blob to data URL for upload
-      const reader = new FileReader();
-      reader.onloadend = async () => {
-        const dataUrl = reader.result as string;
-        await uploadPhoto(dataUrl, `webcam_${Date.now()}.jpg`, "image/jpeg");
-      };
-      reader.readAsDataURL(photoBlob);
-    } catch (error) {
-      console.error("Webcam capture error:", error);
-      showError("Gagal memproses foto dari webcam. Silakan coba lagi.");
     }
   };
 
@@ -423,15 +388,6 @@ export default function ProfilScreen() {
         message={alert.message}
         onDismiss={hideAlert}
       />
-      
-      {/* Webcam Modal (Web only) */}
-      {Platform.OS === 'web' && (
-        <WebcamCapture
-          visible={showWebcam}
-          onCapture={handleWebcamCapture}
-          onClose={() => setShowWebcam(false)}
-        />
-      )}
       
       {/* Header */}
       <View style={styles.header}>
