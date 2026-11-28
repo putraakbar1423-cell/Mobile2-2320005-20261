@@ -53,9 +53,9 @@ export default function TabsLayout() {
         headerShown: false,
       }}
     >
-      {/* HOME */}
+      {/* HOME - using index as default route */}
       <Tabs.Screen
-        name="home"
+        name="index"
         options={{
           title: "Home",
           tabBarLabel: "Home",

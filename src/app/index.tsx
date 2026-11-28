@@ -34,9 +34,9 @@ export default function Index() {
 
   // Auto-login jika ada session
   if (isLoggedIn) {
-    return <Redirect href="/(tabs)/home" />;
+    return <Redirect href="/(tabs)" />;
   }
 
   // Jika tidak ada session, ke login
-  return <Redirect href="../login" />;
+  return <Redirect href="/login" />;
 }

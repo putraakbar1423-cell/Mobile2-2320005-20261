@@ -2,6 +2,7 @@ import { Ionicons } from "@expo/vector-icons";
 import React, { useEffect, useRef } from "react";
 import {
   Animated,
+  Platform,
   StyleSheet,
   Text,
   TouchableOpacity,
@@ -29,6 +30,9 @@ export default function Alert({
 }: AlertProps) {
   const fadeAnim = useRef(new Animated.Value(0)).current;
   const slideAnim = useRef(new Animated.Value(-100)).current;
+  
+  // useNativeDriver tidak support di web, gunakan false untuk web
+  const useNativeDriver = Platform.OS !== 'web';
 
   useEffect(() => {
     if (visible) {
@@ -37,13 +41,13 @@ export default function Alert({
         Animated.timing(fadeAnim, {
           toValue: 1,
           duration: 300,
-          useNativeDriver: true,
+          useNativeDriver,
         }),
         Animated.spring(slideAnim, {
           toValue: 0,
           tension: 65,
           friction: 8,
-          useNativeDriver: true,
+          useNativeDriver,
         }),
       ]).start();
 
@@ -60,12 +64,12 @@ export default function Alert({
         Animated.timing(fadeAnim, {
           toValue: 0,
           duration: 200,
-          useNativeDriver: true,
+          useNativeDriver,
         }),
         Animated.timing(slideAnim, {
           toValue: -100,
           duration: 200,
-          useNativeDriver: true,
+          useNativeDriver,
         }),
       ]).start();
     }
@@ -76,12 +80,12 @@ export default function Alert({
       Animated.timing(fadeAnim, {
         toValue: 0,
         duration: 200,
-        useNativeDriver: true,
+        useNativeDriver,
       }),
       Animated.timing(slideAnim, {
         toValue: -100,
         duration: 200,
-        useNativeDriver: true,
+        useNativeDriver,
       }),
     ]).start(() => {
       onDismiss();

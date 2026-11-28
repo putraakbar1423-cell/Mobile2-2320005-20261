@@ -33,6 +33,9 @@ import { SafeAreaView } from "react-native-safe-area-context";
 
 const MAX_PHOTO_BYTES = 5 * 1024 * 1024; // 5 MB
 
+// Web-safe wrapper untuk SafeAreaView
+const SafeView = Platform.OS === 'web' ? View : SafeAreaView;
+
 export default function ProfilScreen() {
   const [user, setUser] = useState<UserData | null>(null);
   const [activeTab, setActiveTab] = useState<"profil" | "password">("profil");
@@ -117,15 +120,21 @@ export default function ProfilScreen() {
 
   const handlePickPhoto = async (source: "camera" | "gallery") => {
     try {
+      // Web doesn't support camera picker
+      if (Platform.OS === 'web' && source === 'camera') {
+        showWarning("Kamera tidak tersedia di web. Silakan pilih dari galeri.");
+        return;
+      }
+
       let permissionResult;
       
-      if (source === "camera") {
+      if (source === "camera" && Platform.OS !== 'web') {
         permissionResult = await ImagePicker.requestCameraPermissionsAsync();
         if (!permissionResult.granted) {
           showWarning("Aplikasi memerlukan izin kamera untuk mengambil foto. Silakan aktifkan di pengaturan.");
           return;
         }
-      } else {
+      } else if (Platform.OS !== 'web') {
         permissionResult = await ImagePicker.requestMediaLibraryPermissionsAsync();
         if (!permissionResult.granted) {
           showWarning("Aplikasi memerlukan izin galeri untuk memilih foto. Silakan aktifkan di pengaturan.");
@@ -141,7 +150,7 @@ export default function ProfilScreen() {
       };
 
       let result;
-      if (source === "camera") {
+      if (source === "camera" && Platform.OS !== 'web') {
         result = await ImagePicker.launchCameraAsync(pickerOptions);
       } else {
         result = await ImagePicker.launchImageLibraryAsync(pickerOptions);
@@ -321,7 +330,7 @@ export default function ProfilScreen() {
   };
 
   return (
-    <SafeAreaView style={styles.container} edges={["top"]}>
+    <SafeView style={styles.container} {...(Platform.OS !== 'web' && { edges: ["top"] })}>
       <Alert
         visible={alert.visible}
         type={alert.type}
@@ -342,6 +351,7 @@ export default function ProfilScreen() {
         <KeyboardAvoidingView
           style={styles.keyboardView}
           behavior={Platform.OS === "ios" ? "padding" : "height"}
+          enabled={Platform.OS !== 'web'}
         >
         <ScrollView
           style={styles.scrollView}
@@ -354,33 +364,52 @@ export default function ProfilScreen() {
             <TouchableOpacity
               style={styles.avatarContainer}
               onPress={() => {
-                RNAlert.alert(
-                  "Ubah Foto Profil",
-                  "Pilih sumber foto",
-                  [
-                    {
-                      text: "Kamera",
-                      onPress: () => handlePickPhoto("camera"),
-                    },
-                    {
-                      text: "Galeri",
-                      onPress: () => handlePickPhoto("gallery"),
-                    },
-                    {
-                      text: "Batal",
-                      style: "cancel",
-                    },
-                  ],
-                  { cancelable: true }
-                );
+                if (Platform.OS === 'web') {
+                  // Web: langsung buka file picker
+                  handlePickPhoto("gallery");
+                } else {
+                  // Mobile: tampilkan pilihan kamera/galeri
+                  RNAlert.alert(
+                    "Ubah Foto Profil",
+                    "Pilih sumber foto",
+                    [
+                      {
+                        text: "Kamera",
+                        onPress: () => handlePickPhoto("camera"),
+                      },
+                      {
+                        text: "Galeri",
+                        onPress: () => handlePickPhoto("gallery"),
+                      },
+                      {
+                        text: "Batal",
+                        style: "cancel",
+                      },
+                    ],
+                    { cancelable: true }
+                  );
+                }
               }}
             >
               {user?.foto ? (
-                <Image
-                  source={{ uri: getStorageImageUrl(user.foto) }}
-                  style={styles.avatarImage}
-                  contentFit="cover"
-                />
+                Platform.OS === 'web' ? (
+                  <img 
+                    src={getStorageImageUrl(user.foto) || undefined}
+                    style={{
+                      width: 90,
+                      height: 90,
+                      borderRadius: 45,
+                      objectFit: 'cover',
+                    }}
+                    alt="Profile"
+                  />
+                ) : (
+                  <Image
+                    source={{ uri: getStorageImageUrl(user.foto) }}
+                    style={styles.avatarImage}
+                    contentFit="cover"
+                  />
+                )
               ) : (
                 <View style={styles.avatarPlaceholder}>
                   <Ionicons name="person" size={40} color="#4CAF50" />
@@ -647,7 +676,7 @@ export default function ProfilScreen() {
         </ScrollView>
       </KeyboardAvoidingView>
       )}
-    </SafeAreaView>
+    </SafeView>
   );
 }
 
@@ -655,6 +684,12 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: "#F9FAFB",
+    ...(Platform.OS === 'web' && {
+      paddingTop: 0,
+      maxWidth: 1200,
+      marginHorizontal: 'auto' as any,
+      width: '100%',
+    }),
   },
   header: {
     paddingHorizontal: 20,
