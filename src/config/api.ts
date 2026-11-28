@@ -11,6 +11,9 @@ export const API_ENDPOINTS = {
   REGISTER: `${API_BASE_URL}/register`,
   PROFILE: `${API_BASE_URL}/profile`,
   LOGOUT: `${API_BASE_URL}/logout`,
+  UPDATE_PROFILE: `${API_BASE_URL}/profile`,
+  UPDATE_PASSWORD: `${API_BASE_URL}/profile/password`,
+  UPDATE_PHOTO: `${API_BASE_URL}/profile/photo`,
 };
 
 /**
