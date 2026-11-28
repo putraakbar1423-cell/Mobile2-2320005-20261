@@ -148,12 +148,6 @@ export default function ProfilScreen() {
 
   const handlePickPhoto = async (source: "camera" | "gallery") => {
     try {
-      // Web camera: open webcam modal
-      if (Platform.OS === 'web' && source === 'camera') {
-        setShowWebcam(true);
-        return;
-      }
-
       let permissionResult;
       
       // Request permissions (mobile only)
@@ -173,6 +167,12 @@ export default function ProfilScreen() {
         }
       }
 
+      // Web camera: open webcam modal
+      if (Platform.OS === 'web' && source === 'camera') {
+        setShowWebcam(true);
+        return;
+      }
+
       const pickerOptions: ImagePicker.ImagePickerOptions = {
         mediaTypes: ["images"],
         allowsEditing: true,
@@ -182,16 +182,16 @@ export default function ProfilScreen() {
 
       let result;
       
-      // Web: always use gallery (file picker)
-      if (Platform.OS === 'web') {
-        result = await ImagePicker.launchImageLibraryAsync(pickerOptions);
-      } else {
-        // Mobile: use camera or gallery based on source
+      // Mobile: use native camera or gallery
+      if (Platform.OS !== 'web') {
         if (source === "camera") {
           result = await ImagePicker.launchCameraAsync(pickerOptions);
         } else {
           result = await ImagePicker.launchImageLibraryAsync(pickerOptions);
         }
+      } else {
+        // Web gallery: use file picker
+        result = await ImagePicker.launchImageLibraryAsync(pickerOptions);
       }
 
       if (result.canceled || !result.assets || result.assets.length === 0) {
