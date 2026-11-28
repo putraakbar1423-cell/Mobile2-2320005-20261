@@ -206,7 +206,19 @@ export default function ProfilScreen() {
 
   const uploadPhoto = async (uri: string, fileName: string, mimeType: string) => {
     try {
+      console.log('=== uploadPhoto START ===');
+      console.log('URI:', uri.substring(0, 100) + '...');
+      console.log('Filename:', fileName);
+      console.log('MimeType:', mimeType);
+      
       const session = await getAuthSession();
+      
+      console.log('Session check:', {
+        hasSession: !!session,
+        hasToken: !!session?.token,
+        tokenLength: session?.token?.length,
+      });
+      
       if (!session?.token) {
         showError("Sesi Anda telah berakhir. Silakan login kembali.");
         setTimeout(() => router.replace("/login"), 1500);
@@ -215,13 +227,14 @@ export default function ProfilScreen() {
 
       setUploadingPhoto(true);
       
+      console.log('Calling uploadProfilePhotoApi...');
       const res = await uploadProfilePhotoApi(session.token, {
         uri,
         fileName,
         mimeType,
       });
 
-      console.log('Upload response:', res);
+      console.log('Upload SUCCESS:', res);
       console.log('User foto field:', res.user.foto);
       if (res.user.foto) {
         console.log('Generated URL:', getStorageImageUrl(res.user.foto));
@@ -231,15 +244,35 @@ export default function ProfilScreen() {
       await updateStoredUser(res.user);
       
       showSuccess("Foto profil berhasil diperbarui ✨");
-    } catch (error) {
-      console.error("Upload photo error:", error);
-      showError(
-        error instanceof Error 
-          ? error.message 
-          : "Tidak dapat mengunggah foto. Silakan coba lagi."
-      );
+    } catch (error: any) {
+      console.error('=== uploadPhoto ERROR ===');
+      console.error('Error object:', error);
+      console.error('Error message:', error?.message);
+      console.error('Error stack:', error?.stack);
+      
+      // Parse error message
+      let errorMessage = "Tidak dapat mengunggah foto. Silakan coba lagi.";
+      
+      if (error?.message) {
+        if (error.message.includes('401')) {
+          errorMessage = "Sesi Anda telah berakhir. Silakan login kembali.";
+          await clearAuthSession();
+          setTimeout(() => router.replace("/login"), 1500);
+        } else if (error.message.includes('422')) {
+          errorMessage = "Foto tidak valid. Pastikan ukuran < 5MB dan format JPG/PNG/WebP.";
+        } else if (error.message.includes('500')) {
+          errorMessage = "Server error. Silakan coba lagi nanti.";
+        } else if (error.message.includes('Network')) {
+          errorMessage = "Tidak dapat terhubung ke server. Periksa koneksi internet Anda.";
+        } else {
+          errorMessage = error.message;
+        }
+      }
+      
+      showError(errorMessage);
     } finally {
       setUploadingPhoto(false);
+      console.log('=== uploadPhoto END ===');
     }
   };
 
