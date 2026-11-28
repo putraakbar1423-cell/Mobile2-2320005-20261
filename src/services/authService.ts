@@ -43,6 +43,11 @@ async function handleApiResponse<T>(response: Response): Promise<T> {
   const data = await response.json().catch(() => null);
 
   if (!response.ok) {
+    // Handle 401 Unauthorized specifically
+    if (response.status === 401) {
+      throw new Error("401: Token tidak valid atau sudah kadaluarsa. Silakan login kembali.");
+    }
+    
     // Jika Laravel mengembalikan error validasi 422 (misal: { errors: { email: ["..."] } })
     if (data?.errors) {
       const firstKey = Object.keys(data.errors)[0];

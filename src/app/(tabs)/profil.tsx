@@ -82,6 +82,14 @@ export default function ProfilScreen() {
         setIsLoading(true);
         try {
           const session = await getAuthSession();
+          
+          console.log('Session data:', {
+            hasSession: !!session,
+            hasToken: !!session?.token,
+            hasUser: !!session?.user,
+            userName: session?.user?.name,
+          });
+          
           if (!session || !active) {
             console.log('No session found, redirecting to login');
             router.replace("/login");
@@ -93,15 +101,29 @@ export default function ProfilScreen() {
 
           // Sinkronisasi dengan server
           try {
+            console.log('Fetching fresh profile from server...');
             const fresh = await fetchProfileApi(session.token);
+            console.log('Fresh profile received:', fresh);
+            
             if (active && fresh.user) {
               fillProfileForm(fresh.user);
               await updateStoredUser(fresh.user);
             }
-          } catch (fetchError) {
-            // Jika gagal fetch dari server, tetap gunakan data local
+          } catch (fetchError: any) {
             console.error('Failed to fetch profile from server:', fetchError);
-            // Tidak redirect, tetap tampilkan data local
+            
+            // Jika error 401, token expired - force logout
+            if (fetchError?.message?.includes('401') || fetchError?.message?.includes('Unauthenticated')) {
+              showError("Sesi Anda telah berakhir. Silakan login kembali.");
+              await clearAuthSession();
+              setTimeout(() => {
+                router.replace("/login");
+              }, 1500);
+              return;
+            }
+            
+            // Error lain, tetap gunakan data local
+            console.log('Using local session data due to fetch error');
           }
         } catch (error) {
           console.error('Profile load error:', error);
