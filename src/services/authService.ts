@@ -331,15 +331,15 @@ export async function uploadProfilePhotoApi(
       formData.append("foto", fileObject);
     }
 
-    console.log('Sending request to:', API_ENDPOINTS.UPDATE_PHOTO);
+    console.log('Sending request to:', API_ENDPOINTS.DEBUG_UPLOAD); // DEBUG MODE
 
     // PENTING: Jangan menuliskan header "Content-Type" manual saat mengirim FormData,
     // karena fetch() akan otomatis membuat boundary multipart yang benar!
-    const response = await fetch(API_ENDPOINTS.UPDATE_PHOTO, {
+    const response = await fetch(API_ENDPOINTS.DEBUG_UPLOAD, { // DEBUG MODE
       method: "POST",
       headers: {
         Accept: "application/json",
-        Authorization: `Bearer ${token}`,
+        // Authorization: `Bearer ${token}`, // Skip auth for debug
         // Don't set Content-Type - let browser/RN set it with boundary
       },
       body: formData,

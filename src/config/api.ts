@@ -14,6 +14,7 @@ export const API_ENDPOINTS = {
   UPDATE_PROFILE: `${API_BASE_URL}/profile`,
   UPDATE_PASSWORD: `${API_BASE_URL}/profile/password`,
   UPDATE_PHOTO: `${API_BASE_URL}/profile/photo`,
+  DEBUG_UPLOAD: `${API_BASE_URL}/debug-upload`, // Debug endpoint
 };
 
 /**
