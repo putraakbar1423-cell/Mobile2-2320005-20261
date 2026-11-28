@@ -123,12 +123,6 @@ export default function ProfilScreen() {
 
   const handlePickPhoto = async (source: "camera" | "gallery") => {
     try {
-      // Web doesn't support camera picker
-      if (Platform.OS === 'web' && source === 'camera') {
-        showWarning("Kamera tidak tersedia di web. Silakan pilih dari galeri.");
-        return;
-      }
-
       let permissionResult;
       
       if (source === "camera" && Platform.OS !== 'web') {
@@ -153,8 +147,17 @@ export default function ProfilScreen() {
       };
 
       let result;
-      if (source === "camera" && Platform.OS !== 'web') {
-        result = await ImagePicker.launchCameraAsync(pickerOptions);
+      if (source === "camera") {
+        if (Platform.OS === 'web') {
+          // Web: gunakan camera capture via file input
+          result = await ImagePicker.launchImageLibraryAsync({
+            ...pickerOptions,
+            // @ts-ignore - web specific option
+            capture: 'user', // 'user' for front camera, 'environment' for back camera
+          });
+        } else {
+          result = await ImagePicker.launchCameraAsync(pickerOptions);
+        }
       } else {
         result = await ImagePicker.launchImageLibraryAsync(pickerOptions);
       }
@@ -380,8 +383,9 @@ export default function ProfilScreen() {
               style={styles.avatarContainer}
               onPress={() => {
                 if (Platform.OS === 'web') {
-                  // Web: langsung buka file picker
-                  handlePickPhoto("gallery");
+                  // Web: tampilkan pilihan via window.confirm
+                  const useCamera = window.confirm("Gunakan kamera untuk foto profil?\n\nOK = Kamera\nCancel = Pilih dari galeri");
+                  handlePickPhoto(useCamera ? "camera" : "gallery");
                 } else {
                   // Mobile: tampilkan pilihan kamera/galeri
                   RNAlert.alert(
