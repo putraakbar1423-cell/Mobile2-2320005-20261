@@ -11,6 +11,7 @@ import {
   UserData,
 } from "@/services/authService";
 import Alert from "@/components/Alert";
+import WebcamCapture from "@/components/WebcamCapture";
 import { useAlert } from "@/hooks/useAlert";
 import { Ionicons } from "@expo/vector-icons";
 import { Image } from "expo-image";
@@ -37,11 +38,13 @@ const MAX_PHOTO_BYTES = 5 * 1024 * 1024; // 5 MB
 const SafeView = Platform.OS === 'web' ? View : SafeAreaView;
 
 export default function ProfilScreen() {
-  console.log('=== ProfilScreen MOUNTED ===');
   const [user, setUser] = useState<UserData | null>(null);
   const [activeTab, setActiveTab] = useState<"profil" | "password">("profil");
   const [isLoading, setIsLoading] = useState(true);
   const { alert, showError, showSuccess, showWarning, showInfo, hideAlert } = useAlert();
+  
+  // Webcam modal state (web only)
+  const [showWebcam, setShowWebcam] = useState(false);
   
   console.log('ProfilScreen state:', { user: user?.name, isLoading, activeTab });
 
@@ -123,6 +126,12 @@ export default function ProfilScreen() {
 
   const handlePickPhoto = async (source: "camera" | "gallery") => {
     try {
+      // Web camera: open webcam modal
+      if (Platform.OS === 'web' && source === 'camera') {
+        setShowWebcam(true);
+        return;
+      }
+
       let permissionResult;
       
       // Request permissions (mobile only)
@@ -174,6 +183,42 @@ export default function ProfilScreen() {
         return;
       }
 
+      await uploadPhoto(asset.uri, asset.fileName || "profile.jpg", asset.mimeType || "image/jpeg");
+    } catch (error) {
+      console.error("Pick photo error:", error);
+      showError(
+        error instanceof Error 
+          ? error.message 
+          : "Tidak dapat memilih foto. Silakan coba lagi."
+      );
+    }
+  };
+
+  const handleWebcamCapture = async (photoBlob: Blob) => {
+    try {
+      setShowWebcam(false);
+      
+      // Check size
+      if (photoBlob.size > MAX_PHOTO_BYTES) {
+        showError("Ukuran foto maksimal 5 MB. Silakan coba lagi dengan pencahayaan lebih rendah.");
+        return;
+      }
+
+      // Convert blob to data URL for upload
+      const reader = new FileReader();
+      reader.onloadend = async () => {
+        const dataUrl = reader.result as string;
+        await uploadPhoto(dataUrl, `webcam_${Date.now()}.jpg`, "image/jpeg");
+      };
+      reader.readAsDataURL(photoBlob);
+    } catch (error) {
+      console.error("Webcam capture error:", error);
+      showError("Gagal memproses foto dari webcam. Silakan coba lagi.");
+    }
+  };
+
+  const uploadPhoto = async (uri: string, fileName: string, mimeType: string) => {
+    try {
       const session = await getAuthSession();
       if (!session?.token) {
         showError("Sesi Anda telah berakhir. Silakan login kembali.");
@@ -184,9 +229,9 @@ export default function ProfilScreen() {
       setUploadingPhoto(true);
       
       const res = await uploadProfilePhotoApi(session.token, {
-        uri: asset.uri,
-        fileName: asset.fileName || "profile.jpg",
-        mimeType: asset.mimeType || "image/jpeg",
+        uri,
+        fileName,
+        mimeType,
       });
 
       console.log('Upload response:', res);
@@ -356,6 +401,16 @@ export default function ProfilScreen() {
         message={alert.message}
         onDismiss={hideAlert}
       />
+      
+      {/* Webcam Modal (Web only) */}
+      {Platform.OS === 'web' && (
+        <WebcamCapture
+          visible={showWebcam}
+          onCapture={handleWebcamCapture}
+          onClose={() => setShowWebcam(false)}
+        />
+      )}
+      
       {/* Header */}
       <View style={styles.header}>
         <Text style={styles.headerTitle}>Profil Saya</Text>
