@@ -309,12 +309,13 @@ export async function uploadProfilePhotoApi(
         console.log('Web: Blob size:', blob.size);
       }
 
-      console.log('Sending request to:', API_ENDPOINTS.DEBUG_UPLOAD);
+      console.log('Sending request to:', API_ENDPOINTS.UPDATE_PHOTO); // USE REAL ENDPOINT
 
-      const response = await fetch(API_ENDPOINTS.DEBUG_UPLOAD, {
+      const response = await fetch(API_ENDPOINTS.UPDATE_PHOTO, { // USE REAL ENDPOINT
         method: "POST",
         headers: {
           Accept: "application/json",
+          Authorization: `Bearer ${token}`, // ADD TOKEN BACK
         },
         body: formData,
       });
@@ -377,9 +378,9 @@ export async function uploadProfilePhotoApi(
           reject(new Error('Network request failed'));
         };
         
-        xhr.open('POST', API_ENDPOINTS.DEBUG_UPLOAD);
+        xhr.open('POST', API_ENDPOINTS.UPDATE_PHOTO); // USE REAL ENDPOINT
         xhr.setRequestHeader('Accept', 'application/json');
-        // xhr.setRequestHeader('Authorization', `Bearer ${token}`); // Skip for debug
+        xhr.setRequestHeader('Authorization', `Bearer ${token}`); // ADD TOKEN BACK
         
         const formData = new FormData();
         const fileName = asset.fileName || `profile_${Date.now()}.jpg`;
