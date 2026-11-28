@@ -275,6 +275,15 @@ export async function uploadProfilePhotoApi(
   asset: PhotoUploadAsset,
 ): Promise<ProfileResponse> {
   try {
+    console.log('uploadProfilePhotoApi called with:', {
+      hasToken: !!token,
+      tokenPreview: token?.substring(0, 20) + '...',
+      uri: asset.uri?.substring(0, 50),
+      fileName: asset.fileName,
+      mimeType: asset.mimeType,
+      platform: Platform.OS,
+    });
+
     const formData = new FormData();
     const fallbackExt =
       asset.mimeType === "image/png"
@@ -286,17 +295,38 @@ export async function uploadProfilePhotoApi(
 
     if (Platform.OS === "web") {
       // Web: convert URI to Blob
-      const blobResponse = await fetch(asset.uri);
-      const blob = await blobResponse.blob();
-      formData.append("foto", blob, fileName);
+      console.log('Web: Converting data URL to blob...');
+      
+      // Handle both blob URLs and data URLs
+      if (asset.uri.startsWith('blob:')) {
+        const blobResponse = await fetch(asset.uri);
+        const blob = await blobResponse.blob();
+        formData.append("foto", blob, fileName);
+        console.log('Web: Blob created from blob URL, size:', blob.size);
+      } else if (asset.uri.startsWith('data:')) {
+        // Data URL from webcam
+        const blobResponse = await fetch(asset.uri);
+        const blob = await blobResponse.blob();
+        formData.append("foto", blob, fileName);
+        console.log('Web: Blob created from data URL, size:', blob.size);
+      } else {
+        // Regular file path
+        const blobResponse = await fetch(asset.uri);
+        const blob = await blobResponse.blob();
+        formData.append("foto", blob, fileName);
+        console.log('Web: Blob created from file, size:', blob.size);
+      }
     } else {
       // Mobile: use URI directly (fetch will handle it)
+      console.log('Mobile: Appending file object with URI');
       formData.append("foto", {
         uri: asset.uri,
         name: fileName,
         type: asset.mimeType || "image/jpeg",
       } as any);
     }
+
+    console.log('Sending request to:', API_ENDPOINTS.UPDATE_PHOTO);
 
     // PENTING: Jangan menuliskan header "Content-Type" manual saat mengirim FormData,
     // karena fetch() akan otomatis membuat boundary multipart yang benar!
@@ -309,8 +339,15 @@ export async function uploadProfilePhotoApi(
       body: formData,
     });
 
-    return await handleApiResponse<ProfileResponse>(response);
+    console.log('Upload response status:', response.status);
+    
+    const result = await handleApiResponse<ProfileResponse>(response);
+    console.log('Upload success:', result);
+    
+    return result;
   } catch (error) {
+    console.error('uploadProfilePhotoApi error:', error);
+    
     if (error instanceof TypeError) {
       throw new Error(
         "Gagal mengunggah foto ke server. Pastikan server menyala (--host=0.0.0.0).",
