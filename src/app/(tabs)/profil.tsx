@@ -36,6 +36,7 @@ const MAX_PHOTO_BYTES = 5 * 1024 * 1024; // 5 MB
 export default function ProfilScreen() {
   const [user, setUser] = useState<UserData | null>(null);
   const [activeTab, setActiveTab] = useState<"profil" | "password">("profil");
+  const [isLoading, setIsLoading] = useState(true);
   const { alert, showError, showSuccess, showWarning, showInfo, hideAlert } = useAlert();
 
   // State Form Update Profil
@@ -67,21 +68,46 @@ export default function ProfilScreen() {
   useFocusEffect(
     useCallback(() => {
       let active = true;
-      getAuthSession().then(async (session) => {
-        if (!session || !active) return;
-        fillProfileForm(session.user);
-
-        // Sinkronisasi dengan server
+      
+      const loadProfile = async () => {
+        setIsLoading(true);
         try {
-          const fresh = await fetchProfileApi(session.token);
-          if (active && fresh.user) {
-            fillProfileForm(fresh.user);
-            await updateStoredUser(fresh.user);
+          const session = await getAuthSession();
+          if (!session || !active) {
+            console.log('No session found, redirecting to login');
+            router.replace("/login");
+            return;
           }
-        } catch {
-          // Offline fallback
+          
+          fillProfileForm(session.user);
+          setIsLoading(false);
+
+          // Sinkronisasi dengan server
+          try {
+            const fresh = await fetchProfileApi(session.token);
+            if (active && fresh.user) {
+              fillProfileForm(fresh.user);
+              await updateStoredUser(fresh.user);
+            }
+          } catch (fetchError) {
+            // Jika gagal fetch dari server, tetap gunakan data local
+            console.error('Failed to fetch profile from server:', fetchError);
+            // Tidak redirect, tetap tampilkan data local
+          }
+        } catch (error) {
+          console.error('Profile load error:', error);
+          setIsLoading(false);
+          // Hanya redirect jika benar-benar tidak ada session
+          if (active) {
+            showError("Sesi Anda telah berakhir. Silakan login kembali.");
+            setTimeout(() => {
+              router.replace("/login");
+            }, 1500);
+          }
         }
-      });
+      };
+
+      loadProfile();
 
       return () => {
         active = false;
@@ -307,10 +333,16 @@ export default function ProfilScreen() {
         <Text style={styles.headerTitle}>Profil Saya</Text>
       </View>
 
-      <KeyboardAvoidingView
-        style={styles.keyboardView}
-        behavior={Platform.OS === "ios" ? "padding" : "height"}
-      >
+      {isLoading ? (
+        <View style={styles.loadingContainer}>
+          <ActivityIndicator size="large" color="#4CAF50" />
+          <Text style={styles.loadingText}>Memuat profil...</Text>
+        </View>
+      ) : (
+        <KeyboardAvoidingView
+          style={styles.keyboardView}
+          behavior={Platform.OS === "ios" ? "padding" : "height"}
+        >
         <ScrollView
           style={styles.scrollView}
           contentContainerStyle={styles.scrollContent}
@@ -614,6 +646,7 @@ export default function ProfilScreen() {
           </TouchableOpacity>
         </ScrollView>
       </KeyboardAvoidingView>
+      )}
     </SafeAreaView>
   );
 }
@@ -816,5 +849,16 @@ const styles = StyleSheet.create({
     fontSize: 14,
     fontWeight: "700",
     color: "#EF4444",
+  },
+  loadingContainer: {
+    flex: 1,
+    justifyContent: "center",
+    alignItems: "center",
+    padding: 20,
+  },
+  loadingText: {
+    marginTop: 12,
+    fontSize: 14,
+    color: "#6B7280",
   },
 });
