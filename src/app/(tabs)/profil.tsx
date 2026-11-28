@@ -447,7 +447,7 @@ export default function ProfilScreen() {
           <View style={styles.profileCard}>
             {/* Avatar */}
             <View style={styles.avatarContainer}>
-              {user?.foto ? (
+              {user?.foto && getStorageImageUrl(user.foto) ? (
                 Platform.OS === 'web' ? (
                   <img 
                     src={getStorageImageUrl(user.foto) || undefined}
@@ -460,17 +460,11 @@ export default function ProfilScreen() {
                     alt="Profile"
                   />
                 ) : (
-                  getStorageImageUrl(user.foto) ? (
-                    <Image
-                      source={{ uri: getStorageImageUrl(user.foto)! }}
-                      style={styles.avatarImage}
-                      contentFit="cover"
-                    />
-                  ) : (
-                    <View style={styles.avatarPlaceholder}>
-                      <Ionicons name="person" size={40} color="#4CAF50" />
-                    </View>
-                  )
+                  <Image
+                    source={{ uri: getStorageImageUrl(user.foto)! }}
+                    style={styles.avatarImage}
+                    contentFit="cover"
+                  />
                 )
               ) : (
                 <View style={styles.avatarPlaceholder}>
