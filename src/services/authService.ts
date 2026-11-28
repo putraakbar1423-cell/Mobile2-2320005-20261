@@ -284,93 +284,117 @@ export async function uploadProfilePhotoApi(
       platform: Platform.OS,
     });
 
-    const formData = new FormData();
-    const fallbackExt =
-      asset.mimeType === "image/png"
-        ? "png"
-        : asset.mimeType === "image/webp"
-          ? "webp"
-          : "jpg";
-    const fileName = asset.fileName || `profile_${Date.now()}.${fallbackExt}`;
-
     if (Platform.OS === "web") {
-      // Web: convert URI to Blob
-      console.log('Web: Converting data URL to blob...');
+      // Web: use FormData with Blob
+      const formData = new FormData();
+      const fallbackExt =
+        asset.mimeType === "image/png"
+          ? "png"
+          : asset.mimeType === "image/webp"
+            ? "webp"
+            : "jpg";
+      const fileName = asset.fileName || `profile_${Date.now()}.${fallbackExt}`;
       
-      // Handle both blob URLs and data URLs
-      if (asset.uri.startsWith('blob:')) {
+      console.log('Web: Converting to blob...');
+      
+      if (asset.uri.startsWith('blob:') || asset.uri.startsWith('data:') || asset.uri.startsWith('http')) {
         const blobResponse = await fetch(asset.uri);
         const blob = await blobResponse.blob();
         formData.append("foto", blob, fileName);
-        console.log('Web: Blob created from blob URL, size:', blob.size);
-      } else if (asset.uri.startsWith('data:')) {
-        // Data URL from webcam
-        const blobResponse = await fetch(asset.uri);
-        const blob = await blobResponse.blob();
-        formData.append("foto", blob, fileName);
-        console.log('Web: Blob created from data URL, size:', blob.size);
+        console.log('Web: Blob size:', blob.size);
       } else {
-        // Regular file path
         const blobResponse = await fetch(asset.uri);
         const blob = await blobResponse.blob();
         formData.append("foto", blob, fileName);
-        console.log('Web: Blob created from file, size:', blob.size);
+        console.log('Web: Blob size:', blob.size);
       }
+
+      console.log('Sending request to:', API_ENDPOINTS.DEBUG_UPLOAD);
+
+      const response = await fetch(API_ENDPOINTS.DEBUG_UPLOAD, {
+        method: "POST",
+        headers: {
+          Accept: "application/json",
+        },
+        body: formData,
+      });
+
+      console.log('Upload response status:', response.status);
+      
+      const responseText = await response.text();
+      console.log('Response body:', responseText);
+      
+      let data;
+      try {
+        data = JSON.parse(responseText);
+      } catch (e) {
+        console.error('Failed to parse response as JSON:', e);
+        throw new Error('Server returned invalid response');
+      }
+      
+      if (!response.ok) {
+        if (data?.errors) {
+          console.error('Validation errors:', data.errors);
+        }
+        throw new Error(data?.message || `HTTP ${response.status}`);
+      }
+      
+      console.log('Upload success:', data);
+      return data as ProfileResponse;
+      
     } else {
-      // Mobile: React Native FormData expects specific format
-      console.log('Mobile: Creating file object for FormData');
+      // Mobile: use XMLHttpRequest for better file upload support
+      console.log('Mobile: Using XMLHttpRequest for file upload');
       
-      // Important: React Native FormData needs this exact structure
-      const fileObject: any = {
-        uri: asset.uri,
-        type: asset.mimeType || "image/jpeg",
-        name: fileName,
-      };
-      
-      console.log('Mobile: File object:', fileObject);
-      formData.append("foto", fileObject);
+      return new Promise((resolve, reject) => {
+        const xhr = new XMLHttpRequest();
+        
+        xhr.onload = () => {
+          console.log('XHR response status:', xhr.status);
+          console.log('XHR response:', xhr.responseText);
+          
+          try {
+            const data = JSON.parse(xhr.responseText);
+            
+            if (xhr.status >= 200 && xhr.status < 300) {
+              console.log('Upload success:', data);
+              resolve(data as ProfileResponse);
+            } else {
+              console.error('Upload failed:', data);
+              if (data?.errors) {
+                console.error('Validation errors:', data.errors);
+              }
+              reject(new Error(data?.message || `HTTP ${xhr.status}`));
+            }
+          } catch (e) {
+            console.error('Failed to parse response:', e);
+            reject(new Error('Server returned invalid response'));
+          }
+        };
+        
+        xhr.onerror = () => {
+          console.error('XHR error');
+          reject(new Error('Network request failed'));
+        };
+        
+        xhr.open('POST', API_ENDPOINTS.DEBUG_UPLOAD);
+        xhr.setRequestHeader('Accept', 'application/json');
+        // xhr.setRequestHeader('Authorization', `Bearer ${token}`); // Skip for debug
+        
+        const formData = new FormData();
+        const fileName = asset.fileName || `profile_${Date.now()}.jpg`;
+        
+        // React Native FormData syntax
+        formData.append('foto', {
+          uri: asset.uri,
+          type: asset.mimeType || 'image/jpeg',
+          name: fileName,
+        } as any);
+        
+        console.log('Sending XHR request with FormData');
+        xhr.send(formData);
+      });
     }
-
-    console.log('Sending request to:', API_ENDPOINTS.DEBUG_UPLOAD); // DEBUG MODE
-
-    // PENTING: Jangan menuliskan header "Content-Type" manual saat mengirim FormData,
-    // karena fetch() akan otomatis membuat boundary multipart yang benar!
-    const response = await fetch(API_ENDPOINTS.DEBUG_UPLOAD, { // DEBUG MODE
-      method: "POST",
-      headers: {
-        Accept: "application/json",
-        // Authorization: `Bearer ${token}`, // Skip auth for debug
-        // Don't set Content-Type - let browser/RN set it with boundary
-      },
-      body: formData,
-    });
-
-    console.log('Upload response status:', response.status);
-    
-    // Log response for debugging
-    const responseText = await response.text();
-    console.log('Response body:', responseText);
-    
-    // Try to parse as JSON
-    let data;
-    try {
-      data = JSON.parse(responseText);
-    } catch (e) {
-      console.error('Failed to parse response as JSON:', e);
-      throw new Error('Server returned invalid response');
-    }
-    
-    if (!response.ok) {
-      // Log validation errors
-      if (data?.errors) {
-        console.error('Validation errors:', data.errors);
-      }
-      throw new Error(data?.message || `HTTP ${response.status}`);
-    }
-    
-    console.log('Upload success:', data);
-    
-    return data as ProfileResponse;
   } catch (error) {
     console.error('uploadProfilePhotoApi error:', error);
     
