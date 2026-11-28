@@ -8,26 +8,26 @@ export default function Index() {
   const [isLoggedIn, setIsLoggedIn] = useState(false);
 
   useEffect(() => {
+    const checkAuthSession = async () => {
+      try {
+        const session = await getAuthSession();
+        if (session && session.token) {
+          setIsLoggedIn(true);
+        }
+      } catch (error) {
+        console.log("Error checking auth session:", error);
+      } finally {
+        setIsLoading(false);
+      }
+    };
+
     checkAuthSession();
   }, []);
-
-  const checkAuthSession = async () => {
-    try {
-      const session = await getAuthSession();
-      if (session && session.token) {
-        setIsLoggedIn(true);
-      }
-    } catch (error) {
-      console.log("Error checking auth session:", error);
-    } finally {
-      setIsLoading(false);
-    }
-  };
 
   if (isLoading) {
     return (
       <View style={{ flex: 1, justifyContent: "center", alignItems: "center", backgroundColor: "#F8FAFC" }}>
-        <ActivityIndicator size="large" color="#2563EB" />
+        <ActivityIndicator size="large" color="#10B981" />
       </View>
     );
   }

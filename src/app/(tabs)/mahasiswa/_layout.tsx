@@ -44,7 +44,7 @@ export default function MahasiswaTopTabsLayout() {
         <TopTabs.Screen
           name="index"
           options={{
-           tabBarLabel: ({ color }: { color: string }) => (
+           tabBarLabel: ({ color }) => (
               <View style={{
                 flexDirection: 'row',
                 alignItems: 'center',
@@ -53,10 +53,10 @@ export default function MahasiswaTopTabsLayout() {
                 <Ionicons
                   name="list"
                   size={20}
-                  color={color}
+                  color={(typeof color === 'string' ? color : '#94a3b8')}
                 />
                 <Text style={{
-                  color: color,
+                  color: (typeof color === 'string' ? color : '#94a3b8'),
                   fontSize: 12,
                   fontWeight: 'bold',
                 }}>
@@ -71,7 +71,7 @@ export default function MahasiswaTopTabsLayout() {
         <TopTabs.Screen
           name="input"
           options={{
-            tabBarLabel: ({ color }: { color: string }) => (
+            tabBarLabel: ({ color }) => (
               <View style={{
                 flexDirection: 'row',
                 alignItems: 'center',
@@ -80,10 +80,10 @@ export default function MahasiswaTopTabsLayout() {
                 <Ionicons
                   name="add-circle-outline"
                   size={20}
-                  color={color}
+                  color={(typeof color === 'string' ? color : '#94a3b8')}
                 />
                 <Text style={{
-                  color: color,
+                  color: (typeof color === 'string' ? color : '#94a3b8'),
                   fontSize: 12,
                   fontWeight: 'bold',
                 }}>
@@ -93,12 +93,12 @@ export default function MahasiswaTopTabsLayout() {
             ),
           }}
         />
-``
+
         {/* TAB REPORT */}
         <TopTabs.Screen
           name="report"
           options={{
-            tabBarLabel: ({ color }: { color: string }) => (
+            tabBarLabel: ({ color }) => (
               <View style={{
                 flexDirection: 'row',
                 alignItems: 'center',
@@ -107,10 +107,10 @@ export default function MahasiswaTopTabsLayout() {
                 <Ionicons
                   name="document-text-outline"
                   size={20}
-                  color={color}
+                  color={(typeof color === 'string' ? color : '#94a3b8')}
                 />
                 <Text style={{
-                  color: color,
+                  color: (typeof color === 'string' ? color : '#94a3b8'),
                   fontSize: 12,
                   fontWeight: 'bold',
                 }}>

@@ -1,129 +1,820 @@
-import { tabStyles } from "../../styles/tabstyles";
+import { getStorageImageUrl } from "@/config/api";
+import {
+  clearAuthSession,
+  fetchProfileApi,
+  getAuthSession,
+  logoutApi,
+  updatePasswordApi,
+  updateProfileApi,
+  updateStoredUser,
+  uploadProfilePhotoApi,
+  UserData,
+} from "@/services/authService";
+import Alert from "@/components/Alert";
+import { useAlert } from "@/hooks/useAlert";
 import { Ionicons } from "@expo/vector-icons";
-import { router } from "expo-router";
-import { useEffect, useState } from "react";
-import { ScrollView, Text, TouchableOpacity, View, ActivityIndicator, Alert } from "react-native";
-import { getAuthSession, logoutApi, clearAuthSession, UserData } from "@/services/authService";
+import { Image } from "expo-image";
+import * as ImagePicker from "expo-image-picker";
+import { router, useFocusEffect } from "expo-router";
+import { useCallback, useState } from "react";
+import {
+  ActivityIndicator,
+  Alert as RNAlert,
+  KeyboardAvoidingView,
+  Platform,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+  TouchableOpacity,
+  View,
+} from "react-native";
+import { SafeAreaView } from "react-native-safe-area-context";
+
+const MAX_PHOTO_BYTES = 5 * 1024 * 1024; // 5 MB
 
 export default function ProfilScreen() {
   const [user, setUser] = useState<UserData | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [loggingOut, setLoggingOut] = useState(false);
+  const [activeTab, setActiveTab] = useState<"profil" | "password">("profil");
+  const { alert, showError, showSuccess, showWarning, showInfo, hideAlert } = useAlert();
 
-  useEffect(() => {
-    loadUserData();
-  }, []);
+  // State Form Update Profil
+  const [name, setName] = useState("");
+  const [email, setEmail] = useState("");
+  const [noHp, setNoHp] = useState("");
+  const [savingProfile, setSavingProfile] = useState(false);
 
-  const loadUserData = async () => {
+  // State Form Ganti Kata Sandi
+  const [currentPassword, setCurrentPassword] = useState("");
+  const [newPassword, setNewPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
+  const [showCurrent, setShowCurrent] = useState(false);
+  const [showNew, setShowNew] = useState(false);
+  const [showConfirm, setShowConfirm] = useState(false);
+  const [savingPassword, setSavingPassword] = useState(false);
+
+  // State Upload Foto Profil
+  const [uploadingPhoto, setUploadingPhoto] = useState(false);
+  const [loadingLogout, setLoadingLogout] = useState(false);
+
+  const fillProfileForm = (u: UserData) => {
+    setUser(u);
+    setName(u.name || "");
+    setEmail(u.email || "");
+    setNoHp(u.no_hp || "");
+  };
+
+  useFocusEffect(
+    useCallback(() => {
+      let active = true;
+      getAuthSession().then(async (session) => {
+        if (!session || !active) return;
+        fillProfileForm(session.user);
+
+        // Sinkronisasi dengan server
+        try {
+          const fresh = await fetchProfileApi(session.token);
+          if (active && fresh.user) {
+            fillProfileForm(fresh.user);
+            await updateStoredUser(fresh.user);
+          }
+        } catch {
+          // Offline fallback
+        }
+      });
+
+      return () => {
+        active = false;
+      };
+    }, []),
+  );
+
+  const handlePickPhoto = async (source: "camera" | "gallery") => {
     try {
-      const session = await getAuthSession();
-      if (session) {
-        setUser(session.user);
+      let permissionResult;
+      
+      if (source === "camera") {
+        permissionResult = await ImagePicker.requestCameraPermissionsAsync();
+        if (!permissionResult.granted) {
+          showWarning("Aplikasi memerlukan izin kamera untuk mengambil foto. Silakan aktifkan di pengaturan.");
+          return;
+        }
+      } else {
+        permissionResult = await ImagePicker.requestMediaLibraryPermissionsAsync();
+        if (!permissionResult.granted) {
+          showWarning("Aplikasi memerlukan izin galeri untuk memilih foto. Silakan aktifkan di pengaturan.");
+          return;
+        }
       }
+
+      const pickerOptions: ImagePicker.ImagePickerOptions = {
+        mediaTypes: ["images"],
+        allowsEditing: true,
+        aspect: [1, 1],
+        quality: 0.85,
+      };
+
+      let result;
+      if (source === "camera") {
+        result = await ImagePicker.launchCameraAsync(pickerOptions);
+      } else {
+        result = await ImagePicker.launchImageLibraryAsync(pickerOptions);
+      }
+
+      if (result.canceled || !result.assets || result.assets.length === 0) {
+        return;
+      }
+
+      const asset = result.assets[0];
+      
+      if (asset.fileSize && asset.fileSize > MAX_PHOTO_BYTES) {
+        showError("Ukuran foto maksimal 5 MB. Silakan pilih foto yang lebih kecil.");
+        return;
+      }
+
+      const session = await getAuthSession();
+      if (!session?.token) {
+        showError("Sesi Anda telah berakhir. Silakan login kembali.");
+        setTimeout(() => router.replace("/login"), 1500);
+        return;
+      }
+
+      setUploadingPhoto(true);
+      
+      const res = await uploadProfilePhotoApi(session.token, {
+        uri: asset.uri,
+        fileName: asset.fileName || "profile.jpg",
+        mimeType: asset.mimeType || "image/jpeg",
+      });
+
+      console.log('Upload response:', res);
+      console.log('User foto field:', res.user.foto);
+      console.log('Generated URL:', getStorageImageUrl(res.user.foto));
+
+      fillProfileForm(res.user);
+      await updateStoredUser(res.user);
+      
+      showSuccess("Foto profil berhasil diperbarui ✨");
     } catch (error) {
-      console.log("Error loading user data:", error);
+      console.error("Upload photo error:", error);
+      showError(
+        error instanceof Error 
+          ? error.message 
+          : "Tidak dapat mengunggah foto. Silakan coba lagi."
+      );
     } finally {
-      setLoading(false);
+      setUploadingPhoto(false);
     }
   };
 
-  const handleLogout = async () => {
-    Alert.alert(
-      "Konfirmasi Logout",
-      "Apakah Anda yakin ingin keluar dari akun?",
+  const handleUpdateProfile = async () => {
+    if (!name.trim() || !email.trim()) {
+      showError("Nama dan email wajib diisi");
+      return;
+    }
+
+    const session = await getAuthSession();
+    if (!session?.token) {
+      showError("Sesi Anda telah berakhir. Silakan login kembali.");
+      setTimeout(() => router.replace("/login"), 1500);
+      return;
+    }
+
+    setSavingProfile(true);
+    try {
+      const res = await updateProfileApi(session.token, {
+        name: name.trim(),
+        email: email.trim(),
+        no_hp: noHp.trim(),
+      });
+
+      fillProfileForm(res.user);
+      await updateStoredUser(res.user);
+      
+      showSuccess("Profil berhasil diperbarui ✨");
+    } catch (error) {
+      console.error("Update profile error:", error);
+      showError(
+        error instanceof Error 
+          ? error.message 
+          : "Tidak dapat memperbarui profil. Silakan coba lagi."
+      );
+    } finally {
+      setSavingProfile(false);
+    }
+  };
+
+  const handleChangePassword = async () => {
+    if (!currentPassword || !newPassword || !confirmPassword) {
+      showError("Semua kolom password wajib diisi");
+      return;
+    }
+
+    if (newPassword.length < 6) {
+      showError("Password baru minimal 6 karakter");
+      return;
+    }
+
+    if (newPassword !== confirmPassword) {
+      showError("Password baru dan konfirmasi password tidak sama");
+      return;
+    }
+
+    const session = await getAuthSession();
+    if (!session?.token) {
+      showError("Sesi Anda telah berakhir. Silakan login kembali.");
+      setTimeout(() => router.replace("/login"), 1500);
+      return;
+    }
+
+    setSavingPassword(true);
+    try {
+      await updatePasswordApi(session.token, {
+        current_password: currentPassword,
+        password: newPassword,
+        password_confirmation: confirmPassword,
+      });
+
+      setCurrentPassword("");
+      setNewPassword("");
+      setConfirmPassword("");
+      
+      showSuccess("Password berhasil diubah 🔐");
+    } catch (error) {
+      console.error("Change password error:", error);
+      showError(
+        error instanceof Error 
+          ? error.message 
+          : "Tidak dapat mengubah password. Pastikan password lama benar."
+      );
+    } finally {
+      setSavingPassword(false);
+    }
+  };
+
+  const handleLogout = () => {
+    RNAlert.alert(
+      "Keluar dari Akun",
+      "Apakah Anda yakin ingin keluar?",
       [
-        { text: "Batal", style: "cancel" },
         {
-          text: "Ya, Keluar",
+          text: "Batal",
+          style: "cancel",
+        },
+        {
+          text: "Keluar",
           style: "destructive",
           onPress: async () => {
-            setLoggingOut(true);
             try {
+              setLoadingLogout(true);
               const session = await getAuthSession();
               if (session?.token) {
-                await logoutApi(session.token);
+                try {
+                  await logoutApi(session.token);
+                } catch (error) {
+                  console.log("Logout API error:", error);
+                }
               }
               await clearAuthSession();
-              router.replace("/login");
+              showInfo("Anda telah keluar. Sampai jumpa! 👋");
+              setTimeout(() => {
+                router.replace("/login");
+              }, 1000);
             } catch (error) {
               console.log("Logout error:", error);
               await clearAuthSession();
               router.replace("/login");
             } finally {
-              setLoggingOut(false);
+              setLoadingLogout(false);
             }
           },
         },
-      ]
+      ],
+      { cancelable: true }
     );
   };
 
-  if (loading) {
-    return (
-      <View style={{ flex: 1, justifyContent: "center", alignItems: "center", backgroundColor: "#F8FAFC" }}>
-        <ActivityIndicator size="large" color="#2563EB" />
-        <Text style={{ marginTop: 10, color: "#64748B" }}>Memuat profil...</Text>
-      </View>
-    );
-  }
-
   return (
-<ScrollView
-style={tabStyles.screenContainer}
-contentContainerStyle={tabStyles.scrollContent}
-showsVerticalScrollIndicator={false}
->
-<View style={tabStyles.card}>
-<View style={tabStyles.profileAvatar}>
-<Ionicons name="person" size={30} color="#2563EB" />
-</View>
-<Text style={tabStyles.sectionTitle}>Profil Pengguna</Text>
-<Text style={tabStyles.sectionSubtitle}>
-Informasi akun aktif dan pengaturan sesi aplikasi Mobile 2.
-</Text>
+    <SafeAreaView style={styles.container} edges={["top"]}>
+      <Alert
+        visible={alert.visible}
+        type={alert.type}
+        message={alert.message}
+        onDismiss={hideAlert}
+      />
+      {/* Header */}
+      <View style={styles.header}>
+        <Text style={styles.headerTitle}>Profil Saya</Text>
+      </View>
 
-{/* User Info */}
-<View style={{ marginTop: 20, gap: 12 }}>
-<View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
-<Ionicons name="person-outline" size={20} color="#64748B" />
-<View style={{ flex: 1 }}>
-<Text style={{ fontSize: 12, color: "#64748B", marginBottom: 2 }}>Nama Lengkap</Text>
-<Text style={{ fontSize: 15, color: "#0F172A", fontWeight: "600" }}>{user?.name || "-"}</Text>
-</View>
-</View>
+      <KeyboardAvoidingView
+        style={styles.keyboardView}
+        behavior={Platform.OS === "ios" ? "padding" : "height"}
+      >
+        <ScrollView
+          style={styles.scrollView}
+          contentContainerStyle={styles.scrollContent}
+          showsVerticalScrollIndicator={false}
+        >
+          {/* Profile Header Card */}
+          <View style={styles.profileCard}>
+            {/* Avatar */}
+            <TouchableOpacity
+              style={styles.avatarContainer}
+              onPress={() => {
+                RNAlert.alert(
+                  "Ubah Foto Profil",
+                  "Pilih sumber foto",
+                  [
+                    {
+                      text: "Kamera",
+                      onPress: () => handlePickPhoto("camera"),
+                    },
+                    {
+                      text: "Galeri",
+                      onPress: () => handlePickPhoto("gallery"),
+                    },
+                    {
+                      text: "Batal",
+                      style: "cancel",
+                    },
+                  ],
+                  { cancelable: true }
+                );
+              }}
+            >
+              {user?.foto ? (
+                <Image
+                  source={{ uri: getStorageImageUrl(user.foto) }}
+                  style={styles.avatarImage}
+                  contentFit="cover"
+                />
+              ) : (
+                <View style={styles.avatarPlaceholder}>
+                  <Ionicons name="person" size={40} color="#4CAF50" />
+                </View>
+              )}
+              {uploadingPhoto && (
+                <View style={styles.avatarLoading}>
+                  <ActivityIndicator color="#FFFFFF" size="small" />
+                </View>
+              )}
+              <View style={styles.cameraIconBadge}>
+                <Ionicons name="camera" size={14} color="#FFFFFF" />
+              </View>
+            </TouchableOpacity>
 
-<View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
-<Ionicons name="mail-outline" size={20} color="#64748B" />
-<View style={{ flex: 1 }}>
-<Text style={{ fontSize: 12, color: "#64748B", marginBottom: 2 }}>Email</Text>
-<Text style={{ fontSize: 15, color: "#0F172A", fontWeight: "600" }}>{user?.email || "-"}</Text>
-</View>
-</View>
+            {/* User Info */}
+            <Text style={styles.userName}>{user?.name || "Guest User"}</Text>
+            <Text style={styles.userEmail}>{user?.email || ""}</Text>
+          </View>
 
-<View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
-<Ionicons name="phone-portrait-outline" size={20} color="#64748B" />
-<View style={{ flex: 1 }}>
-<Text style={{ fontSize: 12, color: "#64748B", marginBottom: 2 }}>No HP</Text>
-<Text style={{ fontSize: 15, color: "#0F172A", fontWeight: "600" }}>{user?.no_hp || "-"}</Text>
-</View>
-</View>
-</View>
-</View>
-<TouchableOpacity
-style={tabStyles.logoutButton}
-activeOpacity={0.8}
-disabled={loggingOut}
-onPress={handleLogout}
->
-{loggingOut ? (
-<ActivityIndicator color="#DC2626" />
-) : (
-<>
-<Ionicons name="log-out-outline" size={20} color="#DC2626" />
-<Text style={tabStyles.logoutButtonText}>Keluar dari Akun</Text>
-</>
-)}
-</TouchableOpacity>
-</ScrollView>
-);
+          {/* Tab Selector */}
+          <View style={styles.tabContainer}>
+            <TouchableOpacity
+              style={[styles.tab, activeTab === "profil" && styles.tabActive]}
+              onPress={() => setActiveTab("profil")}
+            >
+              <Ionicons
+                name="person-circle-outline"
+                size={18}
+                color={activeTab === "profil" ? "#4CAF50" : "#9CA3AF"}
+              />
+              <Text
+                style={[
+                  styles.tabText,
+                  activeTab === "profil" && styles.tabTextActive,
+                ]}
+              >
+                Edit Profil
+              </Text>
+            </TouchableOpacity>
+
+            <TouchableOpacity
+              style={[
+                styles.tab,
+                activeTab === "password" && styles.tabActive,
+              ]}
+              onPress={() => setActiveTab("password")}
+            >
+              <Ionicons
+                name="key-outline"
+                size={18}
+                color={activeTab === "password" ? "#4CAF50" : "#9CA3AF"}
+              />
+              <Text
+                style={[
+                  styles.tabText,
+                  activeTab === "password" && styles.tabTextActive,
+                ]}
+              >
+                Ganti Password
+              </Text>
+            </TouchableOpacity>
+          </View>
+
+          {/* Form Content */}
+          {activeTab === "profil" ? (
+            <View style={styles.formCard}>
+              {/* Nama */}
+              <View style={styles.inputGroup}>
+                <Text style={styles.inputLabel}>Nama Lengkap</Text>
+                <View style={styles.inputWrapper}>
+                  <Ionicons name="person-outline" size={20} color="#9CA3AF" />
+                  <TextInput
+                    style={styles.input}
+                    placeholder="Nama lengkap Anda"
+                    placeholderTextColor="#D1D5DB"
+                    value={name}
+                    onChangeText={setName}
+                    editable={!savingProfile}
+                  />
+                </View>
+              </View>
+
+              {/* Email */}
+              <View style={styles.inputGroup}>
+                <Text style={styles.inputLabel}>Email</Text>
+                <View style={styles.inputWrapper}>
+                  <Ionicons name="mail-outline" size={20} color="#9CA3AF" />
+                  <TextInput
+                    style={styles.input}
+                    placeholder="email@example.com"
+                    placeholderTextColor="#D1D5DB"
+                    keyboardType="email-address"
+                    autoCapitalize="none"
+                    value={email}
+                    onChangeText={setEmail}
+                    editable={!savingProfile}
+                  />
+                </View>
+              </View>
+
+              {/* No HP */}
+              <View style={styles.inputGroup}>
+                <Text style={styles.inputLabel}>Nomor HP</Text>
+                <View style={styles.inputWrapper}>
+                  <Ionicons name="call-outline" size={20} color="#9CA3AF" />
+                  <TextInput
+                    style={styles.input}
+                    placeholder="08123456789"
+                    placeholderTextColor="#D1D5DB"
+                    keyboardType="phone-pad"
+                    value={noHp}
+                    onChangeText={setNoHp}
+                    editable={!savingProfile}
+                  />
+                </View>
+              </View>
+
+              {/* Save Button */}
+              <TouchableOpacity
+                style={[
+                  styles.saveButton,
+                  savingProfile && styles.saveButtonDisabled,
+                ]}
+                onPress={handleUpdateProfile}
+                disabled={savingProfile}
+              >
+                {savingProfile ? (
+                  <ActivityIndicator color="#FFFFFF" size="small" />
+                ) : (
+                  <>
+                    <Ionicons name="checkmark-circle" size={20} color="#FFFFFF" />
+                    <Text style={styles.saveButtonText}>Simpan Perubahan</Text>
+                  </>
+                )}
+              </TouchableOpacity>
+            </View>
+          ) : (
+            <View style={styles.formCard}>
+              {/* Current Password */}
+              <View style={styles.inputGroup}>
+                <Text style={styles.inputLabel}>Password Saat Ini</Text>
+                <View style={styles.inputWrapper}>
+                  <Ionicons name="lock-closed-outline" size={20} color="#9CA3AF" />
+                  <TextInput
+                    style={styles.input}
+                    placeholder="Masukkan password saat ini"
+                    placeholderTextColor="#D1D5DB"
+                    secureTextEntry={!showCurrent}
+                    autoCapitalize="none"
+                    value={currentPassword}
+                    onChangeText={setCurrentPassword}
+                    editable={!savingPassword}
+                  />
+                  <TouchableOpacity
+                    onPress={() => setShowCurrent(!showCurrent)}
+                    style={styles.eyeButton}
+                  >
+                    <Ionicons
+                      name={showCurrent ? "eye-off-outline" : "eye-outline"}
+                      size={20}
+                      color="#9CA3AF"
+                    />
+                  </TouchableOpacity>
+                </View>
+              </View>
+
+              {/* New Password */}
+              <View style={styles.inputGroup}>
+                <Text style={styles.inputLabel}>Password Baru</Text>
+                <View style={styles.inputWrapper}>
+                  <Ionicons name="key-outline" size={20} color="#9CA3AF" />
+                  <TextInput
+                    style={styles.input}
+                    placeholder="Min. 6 karakter"
+                    placeholderTextColor="#D1D5DB"
+                    secureTextEntry={!showNew}
+                    autoCapitalize="none"
+                    value={newPassword}
+                    onChangeText={setNewPassword}
+                    editable={!savingPassword}
+                  />
+                  <TouchableOpacity
+                    onPress={() => setShowNew(!showNew)}
+                    style={styles.eyeButton}
+                  >
+                    <Ionicons
+                      name={showNew ? "eye-off-outline" : "eye-outline"}
+                      size={20}
+                      color="#9CA3AF"
+                    />
+                  </TouchableOpacity>
+                </View>
+              </View>
+
+              {/* Confirm Password */}
+              <View style={styles.inputGroup}>
+                <Text style={styles.inputLabel}>Konfirmasi Password Baru</Text>
+                <View style={styles.inputWrapper}>
+                  <Ionicons
+                    name="checkmark-circle-outline"
+                    size={20}
+                    color="#9CA3AF"
+                  />
+                  <TextInput
+                    style={styles.input}
+                    placeholder="Ketik ulang password baru"
+                    placeholderTextColor="#D1D5DB"
+                    secureTextEntry={!showConfirm}
+                    autoCapitalize="none"
+                    value={confirmPassword}
+                    onChangeText={setConfirmPassword}
+                    editable={!savingPassword}
+                  />
+                  <TouchableOpacity
+                    onPress={() => setShowConfirm(!showConfirm)}
+                    style={styles.eyeButton}
+                  >
+                    <Ionicons
+                      name={showConfirm ? "eye-off-outline" : "eye-outline"}
+                      size={20}
+                      color="#9CA3AF"
+                    />
+                  </TouchableOpacity>
+                </View>
+              </View>
+
+              {/* Save Password Button */}
+              <TouchableOpacity
+                style={[
+                  styles.saveButton,
+                  savingPassword && styles.saveButtonDisabled,
+                ]}
+                onPress={handleChangePassword}
+                disabled={savingPassword}
+              >
+                {savingPassword ? (
+                  <ActivityIndicator color="#FFFFFF" size="small" />
+                ) : (
+                  <>
+                    <Ionicons name="shield-checkmark" size={20} color="#FFFFFF" />
+                    <Text style={styles.saveButtonText}>Ubah Password</Text>
+                  </>
+                )}
+              </TouchableOpacity>
+            </View>
+          )}
+
+          {/* Logout Button */}
+          <TouchableOpacity
+            style={styles.logoutButton}
+            onPress={handleLogout}
+            disabled={loadingLogout}
+          >
+            {loadingLogout ? (
+              <ActivityIndicator color="#EF4444" size="small" />
+            ) : (
+              <>
+                <Ionicons name="log-out-outline" size={20} color="#EF4444" />
+                <Text style={styles.logoutText}>Keluar dari Akun</Text>
+              </>
+            )}
+          </TouchableOpacity>
+        </ScrollView>
+      </KeyboardAvoidingView>
+    </SafeAreaView>
+  );
 }
+
+const styles = StyleSheet.create({
+  container: {
+    flex: 1,
+    backgroundColor: "#F9FAFB",
+  },
+  header: {
+    paddingHorizontal: 20,
+    paddingVertical: 16,
+    backgroundColor: "#FFFFFF",
+    borderBottomWidth: 1,
+    borderBottomColor: "#F3F4F6",
+  },
+  headerTitle: {
+    fontSize: 24,
+    fontWeight: "700",
+    color: "#1F2937",
+  },
+  keyboardView: {
+    flex: 1,
+  },
+  scrollView: {
+    flex: 1,
+  },
+  scrollContent: {
+    padding: 20,
+  },
+  profileCard: {
+    backgroundColor: "#FFFFFF",
+    borderRadius: 16,
+    padding: 20,
+    alignItems: "center",
+    marginBottom: 16,
+    borderWidth: 1,
+    borderColor: "#E5E7EB",
+  },
+  avatarContainer: {
+    position: "relative",
+    marginBottom: 12,
+  },
+  avatarImage: {
+    width: 90,
+    height: 90,
+    borderRadius: 45,
+  },
+  avatarPlaceholder: {
+    width: 90,
+    height: 90,
+    borderRadius: 45,
+    backgroundColor: "#F0FDF4",
+    justifyContent: "center",
+    alignItems: "center",
+    borderWidth: 2,
+    borderColor: "#4CAF50",
+  },
+  avatarLoading: {
+    position: "absolute",
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    backgroundColor: "rgba(0, 0, 0, 0.5)",
+    borderRadius: 45,
+    justifyContent: "center",
+    alignItems: "center",
+  },
+  cameraIconBadge: {
+    position: "absolute",
+    bottom: 0,
+    right: 0,
+    width: 28,
+    height: 28,
+    borderRadius: 14,
+    backgroundColor: "#4CAF50",
+    justifyContent: "center",
+    alignItems: "center",
+    borderWidth: 2,
+    borderColor: "#FFFFFF",
+  },
+  userName: {
+    fontSize: 18,
+    fontWeight: "700",
+    color: "#1F2937",
+    marginBottom: 4,
+    textAlign: "center",
+  },
+  userEmail: {
+    fontSize: 13,
+    color: "#6B7280",
+    textAlign: "center",
+  },
+  tabContainer: {
+    flexDirection: "row",
+    backgroundColor: "#E5E7EB",
+    borderRadius: 12,
+    padding: 4,
+    marginBottom: 16,
+    gap: 4,
+  },
+  tab: {
+    flex: 1,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 6,
+    paddingVertical: 10,
+    borderRadius: 10,
+  },
+  tabActive: {
+    backgroundColor: "#FFFFFF",
+    shadowColor: "#000000",
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.1,
+    shadowRadius: 2,
+    elevation: 2,
+  },
+  tabText: {
+    fontSize: 13,
+    fontWeight: "600",
+    color: "#6B7280",
+  },
+  tabTextActive: {
+    color: "#4CAF50",
+    fontWeight: "700",
+  },
+  formCard: {
+    backgroundColor: "#FFFFFF",
+    borderRadius: 16,
+    padding: 20,
+    marginBottom: 16,
+    borderWidth: 1,
+    borderColor: "#E5E7EB",
+  },
+  inputGroup: {
+    marginBottom: 14,
+  },
+  inputLabel: {
+    fontSize: 13,
+    fontWeight: "600",
+    color: "#374151",
+    marginBottom: 6,
+  },
+  inputWrapper: {
+    flexDirection: "row",
+    alignItems: "center",
+    backgroundColor: "#F9FAFB",
+    borderWidth: 1,
+    borderColor: "#E5E7EB",
+    borderRadius: 10,
+    paddingHorizontal: 12,
+    height: 46,
+    gap: 10,
+  },
+  input: {
+    flex: 1,
+    fontSize: 14,
+    color: "#111827",
+  },
+  eyeButton: {
+    padding: 4,
+  },
+  saveButton: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 8,
+    backgroundColor: "#4CAF50",
+    borderRadius: 10,
+    height: 46,
+    marginTop: 6,
+    shadowColor: "#4CAF50",
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.2,
+    shadowRadius: 4,
+    elevation: 3,
+  },
+  saveButtonDisabled: {
+    opacity: 0.6,
+  },
+  saveButtonText: {
+    fontSize: 14,
+    fontWeight: "700",
+    color: "#FFFFFF",
+  },
+  logoutButton: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 8,
+    backgroundColor: "#FFFFFF",
+    borderWidth: 1.5,
+    borderColor: "#FEE2E2",
+    borderRadius: 10,
+    paddingVertical: 12,
+  },
+  logoutText: {
+    fontSize: 14,
+    fontWeight: "700",
+    color: "#EF4444",
+  },
+});

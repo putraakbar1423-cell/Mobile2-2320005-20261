@@ -1,7 +1,7 @@
 import  React, {useState} from 'react';
-import {StyleSheet, TextInput, Pressable, View, Text} from 'react-native';
+import {StyleSheet, TextInput, View, Text} from 'react-native';
 
-export default function formmahasiswa() {
+export default function FormMahasiswa() {
   const [name, setName] = useState('');
   const [nim, setNim] = useState('');
   return (

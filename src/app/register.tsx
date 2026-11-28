@@ -1,332 +1,387 @@
-import { useState } from "react";
-import {
-View,
-Text,
-TextInput,
-TouchableOpacity,
-KeyboardAvoidingView,
-Platform,
-ScrollView,
-Alert,
-ActivityIndicator,
-} from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
+import { registerApi, saveAuthSession } from "@/services/authService";
+import Alert from "@/components/Alert";
+import { useAlert } from "@/hooks/useAlert";
 import { Ionicons } from "@expo/vector-icons";
 import { router } from "expo-router";
-import { authStyles, authStylesExtended } from "../styles/authstyles";
-import { registerApi, saveAuthSession } from "@/services/authService";
+import { useState } from "react";
+import {
+  ActivityIndicator,
+  KeyboardAvoidingView,
+  Platform,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+  TouchableOpacity,
+  View,
+} from "react-native";
+import { SafeAreaView } from "react-native-safe-area-context";
+
 export default function RegisterScreen() {
-const [nama, setNama] = useState("");
-const [email, setEmail] = useState("");
-const [noHp, setNoHp] = useState("");
-const [password, setPassword] = useState("");
-const [confirmPassword, setConfirmPassword] = useState("");
-const [showPassword, setShowPassword] = useState(false);
-const [showConfirm, setShowConfirm] = useState(false);
-const [loading, setLoading] = useState(false);
-const [errorMessage, setErrorMessage] = useState<string | null>(null);
-const [focusedField, setFocusedField] = useState<
-"nama" | "email" | "no_hp" | "password" | "confirm" | null
->(null);
-const handleRegister = async () => {
-  setErrorMessage(null); // Reset error message
-  
-  if (!nama.trim() || !email.trim() || !noHp.trim() || !password.trim() || !confirmPassword.trim()) {
-    setErrorMessage("Semua kolom formulir wajib diisi.");
-    return;
-  }
-  
-  if (password.length < 6) {
-    setErrorMessage("Kata sandi minimal terdiri dari 6 karakter.");
-    return;
-  }
-  
-  if (password !== confirmPassword) {
-    setErrorMessage("Konfirmasi kata sandi tidak sama dengan kata sandi.");
-    return;
-  }
+  const [nama, setNama] = useState("");
+  const [email, setEmail] = useState("");
+  const [noHp, setNoHp] = useState("");
+  const [password, setPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
+  const [showConfirm, setShowConfirm] = useState(false);
+  const [loading, setLoading] = useState(false);
+  const { alert, showError, showSuccess, hideAlert } = useAlert();
 
-  setLoading(true);
-  try {
-    console.log("Attempting register...", { nama, email, noHp });
-    const result = await registerApi({
-      name: nama.trim(),
-      email: email.trim(),
-      no_hp: noHp.trim(),
-      password,
-      password_confirmation: confirmPassword,
-    });
+  const handleRegister = async () => {
+    if (!nama.trim() || !email.trim() || !noHp.trim() || !password.trim() || !confirmPassword.trim()) {
+      showError("Semua kolom wajib diisi");
+      return;
+    }
 
-    console.log("Register successful:", result);
+    // Validasi format email
+    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+    if (!emailRegex.test(email.trim())) {
+      showError("Format email tidak valid");
+      return;
+    }
     
-    // Auto login setelah register berhasil
-    await saveAuthSession(result.user, result.token);
+    if (password.length < 6) {
+      showError("Password minimal 6 karakter");
+      return;
+    }
     
-    // Redirect ke home
-    router.replace("/(tabs)/home");
-  } catch (error) {
-    console.log("Register error:", error);
-    const message =
-      error instanceof Error
-        ? error.message
-        : "Terjadi kesalahan saat mendaftar.";
-    
-    console.log("Setting error message:", message);
-    setErrorMessage(message);
-  } finally {
-    setLoading(false);
-  }
-};
-return (
-<SafeAreaView style={authStyles.safeArea}>
-<KeyboardAvoidingView
-style={authStyles.flexContainer}
-behavior={Platform.OS === "ios" ? "padding" : "height"}
->
-<ScrollView
-contentContainerStyle={authStyles.scrollContent}
-keyboardShouldPersistTaps="handled"
-showsVerticalScrollIndicator={false}
->
-{/* Tombol Kembali Kustom */}
-<TouchableOpacity style={authStyles.topBackButton} onPress={() => router.back()}>
-<Ionicons name="arrow-back" size={20} color="#0F172A" />
-</TouchableOpacity>
-<View style={authStyles.headerArea}>
-<View style={authStyles.logoBadge}>
-<Ionicons name="person-add" size={28} color="#2563EB" />
-</View>
-<Text style={authStyles.title}>Buat Akun Baru</Text>
-<Text style={authStyles.subtitle}>
-Lengkapi data diri Anda untuk mendaftarkan akun baru
-</Text>
-</View>
+    if (password !== confirmPassword) {
+      showError("Password dan konfirmasi password tidak sama");
+      return;
+    }
 
-{/* Error Message Banner */}
-{errorMessage && (
-<View
-style={{
-backgroundColor: "#FEE2E2",
-borderLeftWidth: 4,
-borderLeftColor: "#DC2626",
-padding: 14,
-borderRadius: 12,
-marginBottom: 16,
-flexDirection: "row",
-alignItems: "center",
-}}
->
-<Ionicons name="alert-circle" size={22} color="#DC2626" />
-<Text
-style={{
-flex: 1,
-marginLeft: 10,
-fontSize: 13.5,
-color: "#991B1B",
-lineHeight: 20,
-}}
->
-{errorMessage}
-</Text>
-<TouchableOpacity onPress={() => setErrorMessage(null)}>
-<Ionicons name="close" size={20} color="#991B1B" />
-</TouchableOpacity>
-</View>
-)}
+    setLoading(true);
+    try {
+      const result = await registerApi({
+        name: nama.trim(),
+        email: email.trim(),
+        no_hp: noHp.trim(),
+        password,
+        password_confirmation: confirmPassword,
+      });
 
-<View style={authStyles.card}>
-{/* Nama Lengkap */}
-<View style={authStyles.formGroup}>
-<Text style={authStyles.label}>Nama Lengkap</Text>
-<View
-style={[
-authStyles.inputWrapper,
-focusedField === "nama" && authStyles.inputWrapperFocused,
-]}
->
-<Ionicons
-name="person-outline"
-size={20}
-color={focusedField === "nama" ? "#2563EB" : "#64748B"}
-style={authStyles.inputIcon}
-/>
-<TextInput
-style={authStyles.input}
-placeholder="Contoh: Muhammad Rizki"
-placeholderTextColor="#94A3B8"
-value={nama}
-onChangeText={setNama}
-onFocus={() => setFocusedField("nama")}
-onBlur={() => setFocusedField(null)}
-editable={!loading}
-/>
-</View>
-</View>
-{/* Email */}
-<View style={authStyles.formGroup}>
-<Text style={authStyles.label}>Alamat Email</Text>
-<View
-style={[
-authStyles.inputWrapper,
-focusedField === "email" && authStyles.inputWrapperFocused,
-]}
->
-<Ionicons
-name="mail-outline"
-size={20}
-color={focusedField === "email" ? "#2563EB" : "#64748B"}
-style={authStyles.inputIcon}
-/>
-<TextInput
-style={authStyles.input}
-placeholder="nama@kampus.ac.id"
-placeholderTextColor="#94A3B8"
-keyboardType="email-address"
-autoCapitalize="none"
-value={email}
-onChangeText={setEmail}
-onFocus={() => setFocusedField("email")}
-onBlur={() => setFocusedField(null)}
-editable={!loading}
-/>
-</View>
-</View>
+      await saveAuthSession(result.user, result.token);
+      showSuccess("Registrasi berhasil! Selamat datang 🎉");
+      
+      setTimeout(() => {
+        router.replace("/(tabs)/home");
+      }, 1000);
+    } catch (error) {
+      const message =
+        error instanceof Error
+          ? error.message
+          : "Registrasi gagal. Silakan coba lagi.";
+      
+      showError(message);
+    } finally {
+      setLoading(false);
+    }
+  };
 
-{/* No HP */}
-<View style={authStyles.formGroup}>
-<Text style={authStyles.label}>Nomor HP</Text>
-<View
-style={[
-authStyles.inputWrapper,
-focusedField === "no_hp" && authStyles.inputWrapperFocused,
-]}
->
-<Ionicons
-name="phone-portrait-outline"
-size={20}
-color={focusedField === "no_hp" ? "#2563EB" : "#64748B"}
-style={authStyles.inputIcon}
-/>
-<TextInput
-style={authStyles.input}
-placeholder="Contoh: 081234567890"
-placeholderTextColor="#94A3B8"
-keyboardType="phone-pad"
-value={noHp}
-onChangeText={setNoHp}
-onFocus={() => setFocusedField("no_hp")}
-onBlur={() => setFocusedField(null)}
-editable={!loading}
-/>
-</View>
-</View>
+  return (
+    <SafeAreaView style={styles.container}>
+      <Alert
+        visible={alert.visible}
+        type={alert.type}
+        message={alert.message}
+        onDismiss={hideAlert}
+      />
+      <KeyboardAvoidingView
+        style={styles.keyboardView}
+        behavior={Platform.OS === "ios" ? "padding" : "height"}
+      >
+        <ScrollView
+          contentContainerStyle={styles.scrollContent}
+          keyboardShouldPersistTaps="handled"
+          showsVerticalScrollIndicator={false}
+        >
+          {/* Top Section */}
+          <View style={styles.headerSection}>
+            <TouchableOpacity
+              style={styles.backButton}
+              onPress={() => router.back()}
+            >
+              <Ionicons name="arrow-back" size={24} color="#111827" />
+            </TouchableOpacity>
+            <View style={styles.logoCircle}>
+              <View style={styles.iconContainer}>
+                <Ionicons name="cart" size={34} color="#4CAF50" />
+                <View style={styles.sparkle1}>
+                  <Ionicons name="star" size={14} color="#FCD34D" />
+                </View>
+              </View>
+            </View>
+            <Text style={styles.title}>Buat Akun Baru</Text>
+            <Text style={styles.subtitle}>
+              Daftar untuk memulai menggunakan aplikasi
+            </Text>
+          </View>
 
-{/* Password */}
-<View style={authStyles.formGroup}>
-<Text style={authStyles.label}>Kata Sandi</Text>
-<View
-style={[
-authStyles.inputWrapper,
-focusedField === "password" && authStyles.inputWrapperFocused,
-]}
->
-<Ionicons
-name="lock-closed-outline"
-size={20}
-color={focusedField === "password" ? "#2563EB" : "#64748B"}
-style={authStyles.inputIcon}
-/>
-<TextInput
-style={authStyles.input}
-placeholder="Minimal 6 karakter"
-placeholderTextColor="#94A3B8"
-secureTextEntry={!showPassword}
-autoCapitalize="none"
-value={password}
-onChangeText={setPassword}
-onFocus={() => setFocusedField("password")}
-onBlur={() => setFocusedField(null)}
-editable={!loading}
-/>
-<TouchableOpacity
-style={authStyles.eyeButton}
-onPress={() => setShowPassword(!showPassword)}
->
-<Ionicons
-name={showPassword ? "eye-off-outline" : "eye-outline"}
-size={20}
-color="#64748B"
-/>
-</TouchableOpacity>
-</View>
-<Text style={authStyles.helperText}>Gunakan kombinasi huruf dan angka.</Text>
-</View>
-{/* Konfirmasi Password */}
-<View style={authStyles.formGroup}>
-<Text style={authStyles.label}>Konfirmasi Kata Sandi</Text>
-<View
-style={[
-authStyles.inputWrapper,
-focusedField === "confirm" && authStyles.inputWrapperFocused,
-]}
->
-<Ionicons
-name="checkmark-circle-outline"
-size={20}
-color={focusedField === "confirm" ? "#2563EB" : "#64748B"}
-style={authStyles.inputIcon}
-/>
-<TextInput
-style={authStyles.input}
-placeholder="Ulangi kata sandi"
-placeholderTextColor="#94A3B8"
-secureTextEntry={!showConfirm}
-autoCapitalize="none"
-value={confirmPassword}
-onChangeText={setConfirmPassword}
-onFocus={() => setFocusedField("confirm")}
-onBlur={() => setFocusedField(null)}
-editable={!loading}
-/>
-<TouchableOpacity
-style={authStyles.eyeButton}
-onPress={() => setShowConfirm(!showConfirm)}
->
-<Ionicons
-name={showConfirm ? "eye-off-outline" : "eye-outline"}
-size={20}
-color="#64748B"
-/>
-</TouchableOpacity>
-</View>
-</View>
-<TouchableOpacity
-style={[
-authStyles.primaryButton,
-loading && authStylesExtended.primaryButtonDisabled,
-]}
-activeOpacity={0.85}
-disabled={loading}
-onPress={handleRegister}
->
-{loading ? (
-<ActivityIndicator color="#FFFFFF" />
-) : (
-<>
-<Text style={authStyles.primaryButtonText}>Daftar Akun</Text>
-<Ionicons name="checkmark" size={19} color="#FFFFFF" />
-</>
-)}
-</TouchableOpacity>
-<View style={[authStyles.footerRow, { marginTop: 18 }]}>
-<Text style={authStyles.footerText}>Sudah memiliki akun?</Text>
-<TouchableOpacity onPress={() => router.back()}>
-<Text style={authStyles.footerLink}>Masuk di sini</Text>
-</TouchableOpacity>
-</View>
-</View>
-</ScrollView>
-</KeyboardAvoidingView>
-</SafeAreaView>
-);
+          {/* Form */}
+          <View style={styles.formContainer}>
+            {/* Full Name */}
+            <View style={styles.inputGroup}>
+              <Text style={styles.inputLabel}>Nama Lengkap</Text>
+              <View style={styles.inputWrapper}>
+                <Ionicons name="person-outline" size={20} color="#9CA3AF" />
+                <TextInput
+                  style={styles.input}
+                  placeholder="Nama lengkap Anda"
+                  placeholderTextColor="#D1D5DB"
+                  value={nama}
+                  onChangeText={setNama}
+                  editable={!loading}
+                />
+              </View>
+            </View>
+
+            {/* Email */}
+            <View style={styles.inputGroup}>
+              <Text style={styles.inputLabel}>Email</Text>
+              <View style={styles.inputWrapper}>
+                <Ionicons name="mail-outline" size={20} color="#9CA3AF" />
+                <TextInput
+                  style={styles.input}
+                  placeholder="email@contoh.com"
+                  placeholderTextColor="#D1D5DB"
+                  keyboardType="email-address"
+                  autoCapitalize="none"
+                  value={email}
+                  onChangeText={setEmail}
+                  editable={!loading}
+                />
+              </View>
+            </View>
+
+            {/* Phone */}
+            <View style={styles.inputGroup}>
+              <Text style={styles.inputLabel}>Nomor HP</Text>
+              <View style={styles.inputWrapper}>
+                <Ionicons name="call-outline" size={20} color="#9CA3AF" />
+                <TextInput
+                  style={styles.input}
+                  placeholder="08123456789"
+                  placeholderTextColor="#D1D5DB"
+                  keyboardType="phone-pad"
+                  value={noHp}
+                  onChangeText={setNoHp}
+                  editable={!loading}
+                />
+              </View>
+            </View>
+
+            {/* Password */}
+            <View style={styles.inputGroup}>
+              <Text style={styles.inputLabel}>Kata Sandi</Text>
+              <View style={styles.inputWrapper}>
+                <Ionicons name="lock-closed-outline" size={20} color="#9CA3AF" />
+                <TextInput
+                  style={styles.input}
+                  placeholder="Min. 6 karakter"
+                  placeholderTextColor="#D1D5DB"
+                  secureTextEntry={!showPassword}
+                  autoCapitalize="none"
+                  value={password}
+                  onChangeText={setPassword}
+                  editable={!loading}
+                />
+                <TouchableOpacity
+                  onPress={() => setShowPassword(!showPassword)}
+                  style={styles.eyeButton}
+                >
+                  <Ionicons
+                    name={showPassword ? "eye-off-outline" : "eye-outline"}
+                    size={20}
+                    color="#9CA3AF"
+                  />
+                </TouchableOpacity>
+              </View>
+            </View>
+
+            {/* Confirm Password */}
+            <View style={styles.inputGroup}>
+              <Text style={styles.inputLabel}>Konfirmasi Kata Sandi</Text>
+              <View style={styles.inputWrapper}>
+                <Ionicons name="checkmark-circle-outline" size={20} color="#9CA3AF" />
+                <TextInput
+                  style={styles.input}
+                  placeholder="Ketik ulang kata sandi"
+                  placeholderTextColor="#D1D5DB"
+                  secureTextEntry={!showConfirm}
+                  autoCapitalize="none"
+                  value={confirmPassword}
+                  onChangeText={setConfirmPassword}
+                  editable={!loading}
+                />
+                <TouchableOpacity
+                  onPress={() => setShowConfirm(!showConfirm)}
+                  style={styles.eyeButton}
+                >
+                  <Ionicons
+                    name={showConfirm ? "eye-off-outline" : "eye-outline"}
+                    size={20}
+                    color="#9CA3AF"
+                  />
+                </TouchableOpacity>
+              </View>
+            </View>
+
+            {/* Register Button */}
+            <TouchableOpacity
+              style={[styles.registerButton, loading && styles.registerButtonDisabled]}
+              activeOpacity={0.8}
+              disabled={loading}
+              onPress={handleRegister}
+            >
+              {loading ? (
+                <ActivityIndicator color="#FFFFFF" size="small" />
+              ) : (
+                <Text style={styles.registerButtonText}>Daftar</Text>
+              )}
+            </TouchableOpacity>
+          </View>
+
+          {/* Bottom Link */}
+          <View style={styles.loginSection}>
+            <Text style={styles.loginText}>Sudah punya akun? </Text>
+            <TouchableOpacity
+              disabled={loading}
+              onPress={() => router.push("/login")}
+            >
+              <Text style={styles.loginLink}>Masuk</Text>
+            </TouchableOpacity>
+          </View>
+        </ScrollView>
+      </KeyboardAvoidingView>
+    </SafeAreaView>
+  );
 }
+
+const styles = StyleSheet.create({
+  container: {
+    flex: 1,
+    backgroundColor: "#FFFFFF",
+  },
+  keyboardView: {
+    flex: 1,
+  },
+  scrollContent: {
+    flexGrow: 1,
+    paddingHorizontal: 24,
+    paddingBottom: 32,
+  },
+  headerSection: {
+    paddingTop: 20,
+    paddingBottom: 24,
+    alignItems: "center",
+  },
+  backButton: {
+    position: "absolute",
+    left: 0,
+    top: 20,
+    width: 40,
+    height: 40,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  logoCircle: {
+    width: 80,
+    height: 80,
+    borderRadius: 40,
+    backgroundColor: "#F0FDF4",
+    alignItems: "center",
+    justifyContent: "center",
+    marginBottom: 16,
+    borderWidth: 2,
+    borderColor: "#4CAF50",
+  },
+  iconContainer: {
+    position: "relative",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  sparkle1: {
+    position: "absolute",
+    top: -6,
+    right: -6,
+  },
+  title: {
+    fontSize: 26,
+    fontWeight: "700",
+    color: "#111827",
+    marginBottom: 4,
+  },
+  subtitle: {
+    fontSize: 14,
+    color: "#6B7280",
+    textAlign: "center",
+  },
+  formContainer: {
+    marginBottom: 20,
+  },
+  inputGroup: {
+    marginBottom: 16,
+  },
+  inputLabel: {
+    fontSize: 14,
+    fontWeight: "600",
+    color: "#374151",
+    marginBottom: 8,
+  },
+  inputWrapper: {
+    flexDirection: "row",
+    alignItems: "center",
+    backgroundColor: "#F9FAFB",
+    borderWidth: 1,
+    borderColor: "#E5E7EB",
+    borderRadius: 12,
+    paddingHorizontal: 14,
+    height: 52,
+    gap: 10,
+  },
+  input: {
+    flex: 1,
+    fontSize: 15,
+    color: "#111827",
+  },
+  eyeButton: {
+    padding: 4,
+  },
+  registerButton: {
+    backgroundColor: "#4CAF50",
+    borderRadius: 12,
+    height: 54,
+    alignItems: "center",
+    justifyContent: "center",
+    marginTop: 8,
+    shadowColor: "#4CAF50",
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.3,
+    shadowRadius: 8,
+    elevation: 4,
+  },
+  registerButtonDisabled: {
+    opacity: 0.6,
+  },
+  registerButtonText: {
+    fontSize: 16,
+    fontWeight: "700",
+    color: "#FFFFFF",
+  },
+  loginSection: {
+    flexDirection: "row",
+    justifyContent: "center",
+    alignItems: "center",
+    marginTop: 24,
+  },
+  loginText: {
+    fontSize: 14,
+    color: "#6B7280",
+  },
+  loginLink: {
+    fontSize: 14,
+    color: "#4CAF50",
+    fontWeight: "700",
+  },
+});

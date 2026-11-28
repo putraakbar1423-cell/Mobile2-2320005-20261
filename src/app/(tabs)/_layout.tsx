@@ -1,8 +1,6 @@
-
-import { tabNavColors, tabStyles } from "../../styles/tabstyles";
 import { Ionicons } from "@expo/vector-icons";
 import { Tabs } from "expo-router";
-import { View } from "react-native";
+import { StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 type IoniconName = React.ComponentProps<typeof Ionicons>["name"];
@@ -10,18 +8,26 @@ type IoniconName = React.ComponentProps<typeof Ionicons>["name"];
 function TabIcon({
   name,
   focused,
+  isHome = false,
 }: {
   name: IoniconName;
   focused: boolean;
+  isHome?: boolean;
 }) {
+  if (isHome && focused) {
+    return (
+      <View style={styles.homeIconContainer}>
+        <Ionicons name={name} size={26} color="#FFFFFF" />
+      </View>
+    );
+  }
+
   return (
-    <View style={tabStyles.iconContainer}>
-      <Ionicons
-        name={name}
-        size={24}
-        color={focused ? tabNavColors.active : tabNavColors.inactive}
-      />
-    </View>
+    <Ionicons
+      name={name}
+      size={24}
+      color={focused ? "#4CAF50" : "#9CA3AF"}
+    />
   );
 }
 
@@ -32,48 +38,43 @@ export default function TabsLayout() {
   return (
     <Tabs
       screenOptions={{
-        tabBarActiveTintColor: tabNavColors.active,
-        tabBarInactiveTintColor: tabNavColors.inactive,
-
+        tabBarActiveTintColor: "#4CAF50",
+        tabBarInactiveTintColor: "#9CA3AF",
         tabBarStyle: [
-          tabStyles.tabBar,
+          styles.tabBar,
           {
-            height: 62 + bottomInset,
+            height: 70 + bottomInset,
             paddingBottom: bottomInset,
           },
         ],
-
-        tabBarItemStyle: tabStyles.tabBarItem,
-        tabBarLabelStyle: tabStyles.tabBarLabel,
+        tabBarItemStyle: styles.tabBarItem,
+        tabBarLabelStyle: styles.tabBarLabel,
         tabBarHideOnKeyboard: true,
-
-        headerStyle: tabStyles.headerStyle,
-        headerTintColor: tabNavColors.headerTint,
-        headerTitleStyle: tabStyles.headerTitleStyle,
-        headerShadowVisible: false,
+        headerShown: false,
       }}
     >
-      {/* 1. HOME */}
+      {/* HOME */}
       <Tabs.Screen
         name="home"
         options={{
-          title: "Beranda",
+          title: "Home",
           tabBarLabel: "Home",
           tabBarIcon: ({ focused }) => (
             <TabIcon
               name={focused ? "home" : "home-outline"}
               focused={focused}
+              isHome={true}
             />
           ),
         }}
       />
 
-      {/* 2. PRODUK */}
+      {/* PRODUK */}
       <Tabs.Screen
         name="produk"
         options={{
-          title: "Katalog Produk",
-          tabBarLabel: "Produk",
+          title: "Products",
+          tabBarLabel: "Products",
           tabBarIcon: ({ focused }) => (
             <TabIcon
               name={focused ? "cube" : "cube-outline"}
@@ -83,12 +84,12 @@ export default function TabsLayout() {
         }}
       />
 
-      {/* 3. TRANSAKSI */}
+      {/* TRANSAKSI */}
       <Tabs.Screen
         name="transaksi"
         options={{
-          title: "Transaksi",
-          tabBarLabel: "Transaksi",
+          title: "Cart",
+          tabBarLabel: "Cart",
           tabBarIcon: ({ focused }) => (
             <TabIcon
               name={focused ? "cart" : "cart-outline"}
@@ -98,12 +99,12 @@ export default function TabsLayout() {
         }}
       />
 
-      {/* 4. REPORT */}
+      {/* REPORT */}
       <Tabs.Screen
         name="report"
         options={{
-          title: "Laporan",
-          tabBarLabel: "Report",
+          title: "Reports",
+          tabBarLabel: "Reports",
           tabBarIcon: ({ focused }) => (
             <TabIcon
               name={focused ? "stats-chart" : "stats-chart-outline"}
@@ -113,36 +114,63 @@ export default function TabsLayout() {
         }}
       />
 
-      {/* 5. PROFIL */}
+      {/* PROFIL */}
       <Tabs.Screen
         name="profil"
         options={{
-          title: "Profil Pengguna",
-          tabBarLabel: "Profil",
+          title: "Profile",
+          tabBarLabel: "Profile",
           tabBarIcon: ({ focused }) => (
             <TabIcon
-              name={focused ? "people" : "people-outline"}
+              name={focused ? "person" : "person-outline"}
               focused={focused}
             />
           ),
         }}
       />
 
-      {/* ROUTE YANG TIDAK DITAMPILKAN DI NAVBAR */}
-      <Tabs.Screen
-        name="index"
-        options={{ href: null }}
-      />
-
-      <Tabs.Screen
-        name="pengaturan"
-        options={{ href: null }}
-      />
-
+      {/* Hidden screens */}
       <Tabs.Screen
         name="mahasiswa"
-        options={{ href: null }}
+        options={{
+          href: null,
+        }}
       />
     </Tabs>
   );
 }
+
+const styles = StyleSheet.create({
+  tabBar: {
+    backgroundColor: "#FFFFFF",
+    borderTopWidth: 1,
+    borderTopColor: "#F3F4F6",
+    shadowColor: "#000000",
+    shadowOffset: { width: 0, height: -2 },
+    shadowOpacity: 0.05,
+    shadowRadius: 10,
+    elevation: 8,
+  },
+  tabBarItem: {
+    paddingTop: 8,
+  },
+  tabBarLabel: {
+    fontSize: 11,
+    fontWeight: "600",
+    marginTop: 4,
+  },
+  homeIconContainer: {
+    width: 56,
+    height: 56,
+    borderRadius: 28,
+    backgroundColor: "#4CAF50",
+    justifyContent: "center",
+    alignItems: "center",
+    shadowColor: "#4CAF50",
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.3,
+    shadowRadius: 8,
+    elevation: 6,
+    marginBottom: 10,
+  },
+});

@@ -1,14 +1,15 @@
 import { loginApi, saveAuthSession } from "@/services/authService";
-import { authStyles, authStylesExtended } from "../styles/authstyles";
+import Alert from "@/components/Alert";
+import { useAlert } from "@/hooks/useAlert";
 import { Ionicons } from "@expo/vector-icons";
 import { router } from "expo-router";
 import { useState } from "react";
 import {
   ActivityIndicator,
-  Alert,
   KeyboardAvoidingView,
   Platform,
   ScrollView,
+  StyleSheet,
   Text,
   TextInput,
   TouchableOpacity,
@@ -21,205 +22,308 @@ export default function LoginScreen() {
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
-  const [errorMessage, setErrorMessage] = useState<string | null>(null);
-  const [focusedField, setFocusedField] = useState<"email" | "password" | null>(
-    null
-  );
+  const { alert, showError, showSuccess, hideAlert } = useAlert();
 
   const handleLogin = async () => {
-    setErrorMessage(null); // Reset error message
-    
     if (!email.trim() || !password.trim()) {
-      setErrorMessage("Silakan masukkan email dan password Anda.");
+      showError("Silakan masukkan email dan password Anda");
       return;
     }
 
     setLoading(true);
     try {
-      console.log("Attempting login...", { email: email.trim() });
       const result = await loginApi({
         email: email.trim(),
         password,
       });
 
-      console.log("Login successful:", result);
       await saveAuthSession(result.user, result.token);
-      router.replace("/(tabs)/home");
+      showSuccess("Login berhasil! Selamat datang 🎉");
+      
+      setTimeout(() => {
+        router.replace("/(tabs)/home");
+      }, 1000);
     } catch (error) {
-      console.log("Login error:", error);
       const message =
         error instanceof Error
           ? error.message
-          : "Terjadi kesalahan saat masuk ke akun.";
+          : "Login gagal. Silakan coba lagi.";
       
-      console.log("Setting error message:", message);
-      setErrorMessage(message);
+      showError(message);
     } finally {
       setLoading(false);
     }
   };
 
   return (
-    <SafeAreaView style={authStyles.safeArea}>
+    <SafeAreaView style={styles.container}>
+      <Alert
+        visible={alert.visible}
+        type={alert.type}
+        message={alert.message}
+        onDismiss={hideAlert}
+      />
       <KeyboardAvoidingView
-        style={authStyles.flexContainer}
+        style={styles.keyboardView}
         behavior={Platform.OS === "ios" ? "padding" : "height"}
       >
         <ScrollView
-          contentContainerStyle={authStyles.scrollContent}
+          contentContainerStyle={styles.scrollContent}
           keyboardShouldPersistTaps="handled"
           showsVerticalScrollIndicator={false}
         >
-          {/* Header Hero Modern Terang */}
-          <View style={authStyles.headerArea}>
-            <View style={authStyles.logoBadge}>
-              <Ionicons name="shield-checkmark" size={30} color="#2563EB" />
+          {/* Top Illustration Area */}
+          <View style={styles.illustrationArea}>
+            <View style={styles.logoCircle}>
+              <View style={styles.iconContainer}>
+                <Ionicons name="cart" size={40} color="#4CAF50" />
+                <View style={styles.sparkle1}>
+                  <Ionicons name="star" size={16} color="#FCD34D" />
+                </View>
+                <View style={styles.sparkle2}>
+                  <Ionicons name="star" size={12} color="#FCD34D" />
+                </View>
+              </View>
             </View>
-            <Text style={authStyles.title}>Selamat Datang</Text>
-            <Text style={authStyles.subtitle}>
-              Masuk ke akun Anda untuk mengakses portal praktikum Mobile 2
+            <Text style={styles.appName}>Minimarket Putra</Text>
+            <Text style={styles.tagline}>Kelola toko Anda dengan mudah</Text>
+          </View>
+
+          {/* Welcome Text */}
+          <View style={styles.welcomeSection}>
+            <Text style={styles.welcomeTitle}>Selamat Datang</Text>
+            <Text style={styles.welcomeSubtitle}>
+              Masuk untuk melanjutkan
             </Text>
           </View>
 
-          {/* Error Message Banner */}
-          {errorMessage && (
-            <View
-              style={{
-                backgroundColor: "#FEE2E2",
-                borderLeftWidth: 4,
-                borderLeftColor: "#DC2626",
-                padding: 14,
-                borderRadius: 12,
-                marginBottom: 16,
-                flexDirection: "row",
-                alignItems: "center",
-              }}
-            >
-              <Ionicons name="alert-circle" size={22} color="#DC2626" />
-              <Text
-                style={{
-                  flex: 1,
-                  marginLeft: 10,
-                  fontSize: 13.5,
-                  color: "#991B1B",
-                  lineHeight: 20,
-                }}
-              >
-                {errorMessage}
-              </Text>
-              <TouchableOpacity onPress={() => setErrorMessage(null)}>
-                <Ionicons name="close" size={20} color="#991B1B" />
-              </TouchableOpacity>
-            </View>
-          )}
-
-          {/* Kartu Formulir Putih Modern */}
-          <View style={authStyles.card}>
-            <View style={authStyles.formGroup}>
-              <Text style={authStyles.label}>Alamat Email</Text>
-              <View
-                style={[
-                  authStyles.inputWrapper,
-                  focusedField === "email" && authStyles.inputWrapperFocused,
-                ]}
-              >
-                <Ionicons
-                  name="mail-outline"
-                  size={20}
-                  color={focusedField === "email" ? "#2563EB" : "#64748B"}
-                  style={authStyles.inputIcon}
-                />
+          {/* Form Fields */}
+          <View style={styles.formContainer}>
+            {/* Email Input */}
+            <View style={styles.inputGroup}>
+              <Text style={styles.inputLabel}>Email</Text>
+              <View style={styles.inputWrapper}>
+                <Ionicons name="mail-outline" size={20} color="#9CA3AF" />
                 <TextInput
-                  style={authStyles.input}
-                  placeholder="nama@kampus.ac.id"
-                  placeholderTextColor="#94A3B8"
+                  style={styles.input}
+                  placeholder="email@contoh.com"
+                  placeholderTextColor="#D1D5DB"
                   keyboardType="email-address"
                   autoCapitalize="none"
                   editable={!loading}
                   value={email}
                   onChangeText={setEmail}
-                  onFocus={() => setFocusedField("email")}
-                  onBlur={() => setFocusedField(null)}
                 />
               </View>
             </View>
 
-            <View style={authStyles.formGroup}>
-              <Text style={authStyles.label}>Kata Sandi</Text>
-              <View
-                style={[
-                  authStyles.inputWrapper,
-                  focusedField === "password" && authStyles.inputWrapperFocused,
-                ]}
-              >
-                <Ionicons
-                  name="lock-closed-outline"
-                  size={20}
-                  color={focusedField === "password" ? "#2563EB" : "#64748B"}
-                  style={authStyles.inputIcon}
-                />
+            {/* Password Input */}
+            <View style={styles.inputGroup}>
+              <Text style={styles.inputLabel}>Kata Sandi</Text>
+              <View style={styles.inputWrapper}>
+                <Ionicons name="lock-closed-outline" size={20} color="#9CA3AF" />
                 <TextInput
-                  style={authStyles.input}
+                  style={styles.input}
                   placeholder="Masukkan kata sandi"
-                  placeholderTextColor="#94A3B8"
+                  placeholderTextColor="#D1D5DB"
                   secureTextEntry={!showPassword}
                   autoCapitalize="none"
                   editable={!loading}
                   value={password}
                   onChangeText={setPassword}
-                  onFocus={() => setFocusedField("password")}
-                  onBlur={() => setFocusedField(null)}
                 />
                 <TouchableOpacity
-                  style={authStyles.eyeButton}
                   onPress={() => setShowPassword(!showPassword)}
+                  style={styles.eyeButton}
                 >
                   <Ionicons
                     name={showPassword ? "eye-off-outline" : "eye-outline"}
                     size={20}
-                    color="#64748B"
+                    color="#9CA3AF"
                   />
                 </TouchableOpacity>
               </View>
             </View>
 
+            {/* Login Button */}
             <TouchableOpacity
-              style={[
-                authStyles.primaryButton,
-                loading && authStylesExtended.primaryButtonDisabled,
-              ]}
-              activeOpacity={0.85}
+              style={[styles.loginButton, loading && styles.loginButtonDisabled]}
+              activeOpacity={0.8}
               disabled={loading}
               onPress={handleLogin}
             >
               {loading ? (
-                <ActivityIndicator color="#FFFFFF" />
+                <ActivityIndicator color="#FFFFFF" size="small" />
               ) : (
-                <>
-                  <Text style={authStyles.primaryButtonText}>Masuk Sekarang</Text>
-                  <Ionicons name="arrow-forward" size={18} color="#FFFFFF" />
-                </>
+                <Text style={styles.loginButtonText}>Masuk</Text>
               )}
             </TouchableOpacity>
 
-            <View style={authStyles.dividerRow}>
-              <View style={authStyles.dividerLine} />
-              <Text style={authStyles.dividerText}>atau</Text>
-              <View style={authStyles.dividerLine} />
-            </View>
+            {/* Forgot Password */}
+            <TouchableOpacity style={styles.forgotButton}>
+              <Text style={styles.forgotText}>Lupa Kata Sandi?</Text>
+            </TouchableOpacity>
+          </View>
 
-            <View style={authStyles.footerRow}>
-              <Text style={authStyles.footerText}>Belum punya akun?</Text>
-              <TouchableOpacity
-                disabled={loading}
-                onPress={() => router.push("/register")}
-              >
-                <Text style={authStyles.footerLink}>Daftar Sekarang</Text>
-              </TouchableOpacity>
-            </View>
+          {/* Bottom Sign Up Link */}
+          <View style={styles.signupSection}>
+            <Text style={styles.signupText}>Belum punya akun? </Text>
+            <TouchableOpacity
+              disabled={loading}
+              onPress={() => router.push("/register")}
+            >
+              <Text style={styles.signupLink}>Daftar</Text>
+            </TouchableOpacity>
           </View>
         </ScrollView>
       </KeyboardAvoidingView>
     </SafeAreaView>
   );
 }
+
+const styles = StyleSheet.create({
+  container: {
+    flex: 1,
+    backgroundColor: "#FFFFFF",
+  },
+  keyboardView: {
+    flex: 1,
+  },
+  scrollContent: {
+    flexGrow: 1,
+    paddingHorizontal: 24,
+    paddingBottom: 32,
+  },
+  illustrationArea: {
+    alignItems: "center",
+    paddingTop: 40,
+    paddingBottom: 20,
+  },
+  logoCircle: {
+    width: 100,
+    height: 100,
+    borderRadius: 50,
+    backgroundColor: "#F0FDF4",
+    alignItems: "center",
+    justifyContent: "center",
+    marginBottom: 16,
+    borderWidth: 3,
+    borderColor: "#4CAF50",
+  },
+  iconContainer: {
+    position: "relative",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  sparkle1: {
+    position: "absolute",
+    top: -8,
+    right: -8,
+  },
+  sparkle2: {
+    position: "absolute",
+    bottom: -4,
+    left: -6,
+  },
+  appName: {
+    fontSize: 24,
+    fontWeight: "700",
+    color: "#1F2937",
+    marginBottom: 4,
+  },
+  tagline: {
+    fontSize: 14,
+    color: "#6B7280",
+  },
+  welcomeSection: {
+    marginTop: 32,
+    marginBottom: 24,
+  },
+  welcomeTitle: {
+    fontSize: 28,
+    fontWeight: "700",
+    color: "#111827",
+    marginBottom: 4,
+  },
+  welcomeSubtitle: {
+    fontSize: 15,
+    color: "#6B7280",
+  },
+  formContainer: {
+    marginBottom: 20,
+  },
+  inputGroup: {
+    marginBottom: 20,
+  },
+  inputLabel: {
+    fontSize: 14,
+    fontWeight: "600",
+    color: "#374151",
+    marginBottom: 8,
+  },
+  inputWrapper: {
+    flexDirection: "row",
+    alignItems: "center",
+    backgroundColor: "#F9FAFB",
+    borderWidth: 1,
+    borderColor: "#E5E7EB",
+    borderRadius: 12,
+    paddingHorizontal: 14,
+    height: 52,
+    gap: 10,
+  },
+  input: {
+    flex: 1,
+    fontSize: 15,
+    color: "#111827",
+  },
+  eyeButton: {
+    padding: 4,
+  },
+  loginButton: {
+    backgroundColor: "#4CAF50",
+    borderRadius: 12,
+    height: 54,
+    alignItems: "center",
+    justifyContent: "center",
+    marginTop: 8,
+    shadowColor: "#4CAF50",
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.3,
+    shadowRadius: 8,
+    elevation: 4,
+  },
+  loginButtonDisabled: {
+    opacity: 0.6,
+  },
+  loginButtonText: {
+    fontSize: 16,
+    fontWeight: "700",
+    color: "#FFFFFF",
+  },
+  forgotButton: {
+    alignSelf: "center",
+    marginTop: 16,
+    paddingVertical: 8,
+  },
+  forgotText: {
+    fontSize: 14,
+    color: "#4CAF50",
+    fontWeight: "600",
+  },
+  signupSection: {
+    flexDirection: "row",
+    justifyContent: "center",
+    alignItems: "center",
+    marginTop: 24,
+  },
+  signupText: {
+    fontSize: 14,
+    color: "#6B7280",
+  },
+  signupLink: {
+    fontSize: 14,
+    color: "#4CAF50",
+    fontWeight: "700",
+  },
+});
