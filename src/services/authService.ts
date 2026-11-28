@@ -317,13 +317,18 @@ export async function uploadProfilePhotoApi(
         console.log('Web: Blob created from file, size:', blob.size);
       }
     } else {
-      // Mobile: use URI directly (fetch will handle it)
-      console.log('Mobile: Appending file object with URI');
-      formData.append("foto", {
+      // Mobile: React Native FormData expects specific format
+      console.log('Mobile: Creating file object for FormData');
+      
+      // Important: React Native FormData needs this exact structure
+      const fileObject: any = {
         uri: asset.uri,
-        name: fileName,
         type: asset.mimeType || "image/jpeg",
-      } as any);
+        name: fileName,
+      };
+      
+      console.log('Mobile: File object:', fileObject);
+      formData.append("foto", fileObject);
     }
 
     console.log('Sending request to:', API_ENDPOINTS.UPDATE_PHOTO);
@@ -335,16 +340,37 @@ export async function uploadProfilePhotoApi(
       headers: {
         Accept: "application/json",
         Authorization: `Bearer ${token}`,
+        // Don't set Content-Type - let browser/RN set it with boundary
       },
       body: formData,
     });
 
     console.log('Upload response status:', response.status);
     
-    const result = await handleApiResponse<ProfileResponse>(response);
-    console.log('Upload success:', result);
+    // Log response for debugging
+    const responseText = await response.text();
+    console.log('Response body:', responseText);
     
-    return result;
+    // Try to parse as JSON
+    let data;
+    try {
+      data = JSON.parse(responseText);
+    } catch (e) {
+      console.error('Failed to parse response as JSON:', e);
+      throw new Error('Server returned invalid response');
+    }
+    
+    if (!response.ok) {
+      // Log validation errors
+      if (data?.errors) {
+        console.error('Validation errors:', data.errors);
+      }
+      throw new Error(data?.message || `HTTP ${response.status}`);
+    }
+    
+    console.log('Upload success:', data);
+    
+    return data as ProfileResponse;
   } catch (error) {
     console.error('uploadProfilePhotoApi error:', error);
     
