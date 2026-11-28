@@ -115,7 +115,7 @@ export default function ProfilScreen() {
       return () => {
         active = false;
       };
-    }, []),
+    }, [showError]),
   );
 
   const handlePickPhoto = async (source: "camera" | "gallery") => {
@@ -184,7 +184,9 @@ export default function ProfilScreen() {
 
       console.log('Upload response:', res);
       console.log('User foto field:', res.user.foto);
-      console.log('Generated URL:', getStorageImageUrl(res.user.foto));
+      if (res.user.foto) {
+        console.log('Generated URL:', getStorageImageUrl(res.user.foto));
+      }
 
       fillProfileForm(res.user);
       await updateStoredUser(res.user);
@@ -287,46 +289,56 @@ export default function ProfilScreen() {
     }
   };
 
+  const confirmAndLogout = async () => {
+    try {
+      setLoadingLogout(true);
+      const session = await getAuthSession();
+      if (session?.token) {
+        try {
+          await logoutApi(session.token);
+        } catch (error) {
+          console.log("Logout API error:", error);
+        }
+      }
+      await clearAuthSession();
+      showInfo("Anda telah keluar. Sampai jumpa! 👋");
+      setTimeout(() => {
+        router.replace("/login");
+      }, 1000);
+    } catch (error) {
+      console.log("Logout error:", error);
+      await clearAuthSession();
+      router.replace("/login");
+    } finally {
+      setLoadingLogout(false);
+    }
+  };
+
   const handleLogout = () => {
-    RNAlert.alert(
-      "Keluar dari Akun",
-      "Apakah Anda yakin ingin keluar?",
-      [
-        {
-          text: "Batal",
-          style: "cancel",
-        },
-        {
-          text: "Keluar",
-          style: "destructive",
-          onPress: async () => {
-            try {
-              setLoadingLogout(true);
-              const session = await getAuthSession();
-              if (session?.token) {
-                try {
-                  await logoutApi(session.token);
-                } catch (error) {
-                  console.log("Logout API error:", error);
-                }
-              }
-              await clearAuthSession();
-              showInfo("Anda telah keluar. Sampai jumpa! 👋");
-              setTimeout(() => {
-                router.replace("/login");
-              }, 1000);
-            } catch (error) {
-              console.log("Logout error:", error);
-              await clearAuthSession();
-              router.replace("/login");
-            } finally {
-              setLoadingLogout(false);
-            }
+    if (Platform.OS === 'web') {
+      // Web: gunakan window.confirm
+      if (window.confirm("Apakah Anda yakin ingin keluar?")) {
+        confirmAndLogout();
+      }
+    } else {
+      // Mobile: gunakan RNAlert
+      RNAlert.alert(
+        "Keluar dari Akun",
+        "Apakah Anda yakin ingin keluar?",
+        [
+          {
+            text: "Batal",
+            style: "cancel",
           },
-        },
-      ],
-      { cancelable: true }
-    );
+          {
+            text: "Keluar",
+            style: "destructive",
+            onPress: confirmAndLogout,
+          },
+        ],
+        { cancelable: true }
+      );
+    }
   };
 
   return (
@@ -404,11 +416,17 @@ export default function ProfilScreen() {
                     alt="Profile"
                   />
                 ) : (
-                  <Image
-                    source={{ uri: getStorageImageUrl(user.foto) }}
-                    style={styles.avatarImage}
-                    contentFit="cover"
-                  />
+                  getStorageImageUrl(user.foto) ? (
+                    <Image
+                      source={{ uri: getStorageImageUrl(user.foto)! }}
+                      style={styles.avatarImage}
+                      contentFit="cover"
+                    />
+                  ) : (
+                    <View style={styles.avatarPlaceholder}>
+                      <Ionicons name="person" size={40} color="#4CAF50" />
+                    </View>
+                  )
                 )
               ) : (
                 <View style={styles.avatarPlaceholder}>
