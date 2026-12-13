@@ -297,25 +297,18 @@ export async function uploadProfilePhotoApi(
       
       console.log('Web: Converting to blob...');
       
-      if (asset.uri.startsWith('blob:') || asset.uri.startsWith('data:') || asset.uri.startsWith('http')) {
-        const blobResponse = await fetch(asset.uri);
-        const blob = await blobResponse.blob();
-        formData.append("foto", blob, fileName);
-        console.log('Web: Blob size:', blob.size);
-      } else {
-        const blobResponse = await fetch(asset.uri);
-        const blob = await blobResponse.blob();
-        formData.append("foto", blob, fileName);
-        console.log('Web: Blob size:', blob.size);
-      }
+      const blobResponse = await fetch(asset.uri);
+      const blob = await blobResponse.blob();
+      formData.append("foto", blob, fileName);
+      console.log('Web: Blob size:', blob.size);
 
-      console.log('Sending request to:', API_ENDPOINTS.UPDATE_PHOTO); // USE REAL ENDPOINT
+      console.log('Sending request to:', API_ENDPOINTS.UPDATE_PHOTO);
 
-      const response = await fetch(API_ENDPOINTS.UPDATE_PHOTO, { // USE REAL ENDPOINT
+      const response = await fetch(API_ENDPOINTS.UPDATE_PHOTO, {
         method: "POST",
         headers: {
           Accept: "application/json",
-          Authorization: `Bearer ${token}`, // ADD TOKEN BACK
+          Authorization: `Bearer ${token}`,
         },
         body: formData,
       });
@@ -378,9 +371,9 @@ export async function uploadProfilePhotoApi(
           reject(new Error('Network request failed'));
         };
         
-        xhr.open('POST', API_ENDPOINTS.UPDATE_PHOTO); // USE REAL ENDPOINT
+        xhr.open('POST', API_ENDPOINTS.UPDATE_PHOTO);
         xhr.setRequestHeader('Accept', 'application/json');
-        xhr.setRequestHeader('Authorization', `Bearer ${token}`); // ADD TOKEN BACK
+        xhr.setRequestHeader('Authorization', `Bearer ${token}`);
         
         const formData = new FormData();
         const fileName = asset.fileName || `profile_${Date.now()}.jpg`;

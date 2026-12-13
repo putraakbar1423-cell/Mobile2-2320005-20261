@@ -1,159 +1,236 @@
 import { Ionicons } from "@expo/vector-icons";
-import { ScrollView, StyleSheet, Text, View } from "react-native";
+import { 
+  View, 
+  Text, 
+  FlatList, 
+  TouchableOpacity, 
+  TextInput, 
+  Image,
+  ActivityIndicator,
+  RefreshControl,
+  Alert
+} from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-
-const DUMMY_PRODUK = [
-  { id: "1", nama: "Minyak Goreng 2L", stok: "45 pcs", harga: "Rp 38.000" },
-  { id: "2", nama: "Beras Premium 5kg", stok: "18 karung", harga: "Rp 72.500" },
-  { id: "3", nama: "Gula Pasir 1kg", stok: "30 pcs", harga: "Rp 17.500" },
-  { id: "4", nama: "Mie Instan", stok: "120 bungkus", harga: "Rp 2.500" },
-  { id: "5", nama: "Susu UHT 1L", stok: "35 kotak", harga: "Rp 18.000" },
-];
+import { useState, useEffect, useCallback } from "react";
+import { useRouter } from "expo-router";
+import { Picker } from "@react-native-picker/picker";
+import { produkStyles } from "../../styles/produkStyles";
+import { getProdukList, getReferensi, deleteProduk, Produk, Kategori } from "../../services/produkService";
 
 export default function ProdukScreen() {
+  const router = useRouter();
+  const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
+  const [produkList, setProdukList] = useState<Produk[]>([]);
+  const [kategoriList, setKategoriList] = useState<Kategori[]>([]);
+  const [searchQuery, setSearchQuery] = useState("");
+  const [selectedKategori, setSelectedKategori] = useState<number | null>(null);
+
+  // Load data on mount
+  useEffect(() => {
+    loadInitialData();
+  }, []);
+
+  const loadInitialData = async () => {
+    try {
+      setLoading(true);
+      await Promise.all([loadProdukList(), loadReferensi()]);
+    } catch (error: any) {
+      Alert.alert("Error", error.message || "Gagal memuat data");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const loadProdukList = async () => {
+    try {
+      const response = await getProdukList({
+        search: searchQuery || undefined,
+        kategori_id: selectedKategori || undefined,
+      });
+      setProdukList(response.data);
+    } catch (error: any) {
+      throw error;
+    }
+  };
+
+  const loadReferensi = async () => {
+    try {
+      const response = await getReferensi();
+      setKategoriList(response.kategori);
+    } catch (error: any) {
+      console.error("Failed to load referensi:", error);
+    }
+  };
+
+  const onRefresh = useCallback(async () => {
+    setRefreshing(true);
+    try {
+      await loadProdukList();
+    } catch (error: any) {
+      Alert.alert("Error", error.message || "Gagal refresh data");
+    } finally {
+      setRefreshing(false);
+    }
+  }, [searchQuery, selectedKategori]);
+
+  const handleSearch = async (text: string) => {
+    setSearchQuery(text);
+    try {
+      const response = await getProdukList({
+        search: text || undefined,
+        kategori_id: selectedKategori || undefined,
+      });
+      setProdukList(response.data);
+    } catch (error: any) {
+      console.error("Search error:", error);
+    }
+  };
+
+  const handleKategoriFilter = async (kategoriId: number | null) => {
+    setSelectedKategori(kategoriId);
+    try {
+      const response = await getProdukList({
+        search: searchQuery || undefined,
+        kategori_id: kategoriId || undefined,
+      });
+      setProdukList(response.data);
+    } catch (error: any) {
+      console.error("Filter error:", error);
+    }
+  };
+
+  const handleProdukPress = (produkId: number) => {
+    router.push(`/produk-form?id=${produkId}`);
+  };
+
+  const formatPrice = (price: string | number) => {
+    const numPrice = typeof price === 'string' ? parseFloat(price) : price;
+    return new Intl.NumberFormat('id-ID', {
+      style: 'currency',
+      currency: 'IDR',
+      minimumFractionDigits: 0,
+    }).format(numPrice);
+  };
+
+  const renderProductCard = ({ item }: { item: Produk }) => {
+    const stok = item.stok?.jumlah_stok || 0;
+    const isOutOfStock = stok === 0;
+
+    return (
+      <TouchableOpacity
+        style={produkStyles.productCard}
+        onPress={() => handleProdukPress(item.id)}
+        activeOpacity={0.7}
+      >
+        <Image
+          source={
+            item.gambar_url 
+              ? { uri: item.gambar_url }
+              : require('../../../assets/images/icon.png')
+          }
+          style={produkStyles.productImage}
+          resizeMode="cover"
+        />
+        {!item.gambar_url && (
+          <View style={[produkStyles.productImage, produkStyles.placeholderImage]}>
+            <Ionicons name="image-outline" size={48} color="#999" />
+          </View>
+        )}
+        
+        <View style={produkStyles.productInfo}>
+          <Text style={produkStyles.productName} numberOfLines={2}>
+            {item.nama_produk}
+          </Text>
+          <Text style={produkStyles.productCategory} numberOfLines={1}>
+            {item.kategori?.nama_kategori}
+          </Text>
+          <View style={produkStyles.productFooter}>
+            <Text style={produkStyles.productPrice}>
+              {formatPrice(item.harga)}
+            </Text>
+            <View style={[
+              produkStyles.stockBadge,
+              isOutOfStock && produkStyles.outOfStockBadge
+            ]}>
+              <Text style={produkStyles.stockBadgeText}>
+                {stok} {item.satuan?.nama_satuan}
+              </Text>
+            </View>
+          </View>
+        </View>
+      </TouchableOpacity>
+    );
+  };
+
+  if (loading) {
+    return (
+      <SafeAreaView style={produkStyles.container} edges={["top"]}>
+        <View style={produkStyles.loadingContainer}>
+          <ActivityIndicator size="large" color="#2196F3" />
+          <Text style={{ marginTop: 12, color: "#666" }}>Memuat produk...</Text>
+        </View>
+      </SafeAreaView>
+    );
+  }
+
   return (
-    <SafeAreaView style={styles.container} edges={["top"]}>
-      {/* Header */}
-      <View style={styles.header}>
-        <Text style={styles.headerTitle}>Produk</Text>
+    <SafeAreaView style={produkStyles.container} edges={["top"]}>
+      {/* Header with Search & Filter */}
+      <View style={produkStyles.headerContainer}>
+        <View style={produkStyles.searchContainer}>
+          <Ionicons name="search" size={20} color="#666" style={produkStyles.searchIcon} />
+          <TextInput
+            style={produkStyles.searchInput}
+            placeholder="Cari produk..."
+            value={searchQuery}
+            onChangeText={handleSearch}
+            placeholderTextColor="#999"
+          />
+        </View>
+        
+        <View style={produkStyles.filterRow}>
+          <View style={produkStyles.filterPicker}>
+            <Picker
+              selectedValue={selectedKategori}
+              onValueChange={handleKategoriFilter}
+            >
+              <Picker.Item label="Semua Kategori" value={null} />
+              {kategoriList.map((kat) => (
+                <Picker.Item key={kat.id} label={kat.nama_kategori} value={kat.id} />
+              ))}
+            </Picker>
+          </View>
+        </View>
       </View>
 
-      <ScrollView
-        style={styles.scrollView}
-        contentContainerStyle={styles.scrollContent}
-        showsVerticalScrollIndicator={false}
-      >
-        {/* Info Card */}
-        <View style={styles.infoCard}>
-          <View style={styles.badgeGreen}>
-            <Ionicons name="cube" size={14} color="#10B981" />
-            <Text style={styles.badgeText}>Inventaris Barang</Text>
+      {/* Product List */}
+      <FlatList
+        data={produkList}
+        renderItem={renderProductCard}
+        keyExtractor={(item) => item.id.toString()}
+        numColumns={2}
+        contentContainerStyle={produkStyles.listContent}
+        refreshControl={
+          <RefreshControl refreshing={refreshing} onRefresh={onRefresh} />
+        }
+        ListEmptyComponent={
+          <View style={produkStyles.emptyContainer}>
+            <Ionicons name="cube-outline" size={64} color="#ccc" />
+            <Text style={produkStyles.emptyText}>Belum ada produk</Text>
           </View>
-          <Text style={styles.infoTitle}>Daftar Produk</Text>
-          <Text style={styles.infoSubtitle}>
-            Kelola dan pantau stok produk minimarket Anda
-          </Text>
-        </View>
+        }
+      />
 
-        {/* Product List */}
-        {DUMMY_PRODUK.map((item) => (
-          <View key={item.id} style={styles.productCard}>
-            <View style={styles.productLeft}>
-              <View style={styles.productIcon}>
-                <Ionicons name="cube-outline" size={24} color="#4CAF50" />
-              </View>
-              <View style={styles.productInfo}>
-                <Text style={styles.productName}>{item.nama}</Text>
-                <Text style={styles.productStock}>Stok: {item.stok}</Text>
-              </View>
-            </View>
-            <Text style={styles.productPrice}>{item.harga}</Text>
-          </View>
-        ))}
-      </ScrollView>
+      {/* Floating Action Button */}
+      <TouchableOpacity
+        style={produkStyles.fab}
+        onPress={() => router.push('/produk-form')}
+        activeOpacity={0.8}
+      >
+        <Ionicons name="add" size={28} color="#fff" />
+      </TouchableOpacity>
     </SafeAreaView>
   );
 }
 
-const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: "#F9FAFB",
-  },
-  header: {
-    paddingHorizontal: 20,
-    paddingVertical: 16,
-    backgroundColor: "#FFFFFF",
-    borderBottomWidth: 1,
-    borderBottomColor: "#F3F4F6",
-  },
-  headerTitle: {
-    fontSize: 24,
-    fontWeight: "700",
-    color: "#1F2937",
-  },
-  scrollView: {
-    flex: 1,
-  },
-  scrollContent: {
-    padding: 20,
-  },
-  infoCard: {
-    backgroundColor: "#FFFFFF",
-    borderRadius: 16,
-    padding: 18,
-    marginBottom: 16,
-    borderWidth: 1,
-    borderColor: "#E5E7EB",
-  },
-  badgeGreen: {
-    alignSelf: "flex-start",
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 6,
-    backgroundColor: "#DCFCE7",
-    paddingHorizontal: 10,
-    paddingVertical: 5,
-    borderRadius: 20,
-    marginBottom: 10,
-  },
-  badgeText: {
-    fontSize: 11,
-    fontWeight: "700",
-    color: "#059669",
-  },
-  infoTitle: {
-    fontSize: 18,
-    fontWeight: "700",
-    color: "#1F2937",
-    marginBottom: 4,
-  },
-  infoSubtitle: {
-    fontSize: 13,
-    color: "#6B7280",
-    lineHeight: 18,
-  },
-  productCard: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-    backgroundColor: "#FFFFFF",
-    borderRadius: 14,
-    padding: 16,
-    marginBottom: 12,
-    borderWidth: 1,
-    borderColor: "#E5E7EB",
-  },
-  productLeft: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 12,
-    flex: 1,
-  },
-  productIcon: {
-    width: 48,
-    height: 48,
-    borderRadius: 12,
-    backgroundColor: "#F0FDF4",
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  productInfo: {
-    flex: 1,
-  },
-  productName: {
-    fontSize: 15,
-    fontWeight: "700",
-    color: "#1F2937",
-    marginBottom: 4,
-  },
-  productStock: {
-    fontSize: 12,
-    color: "#6B7280",
-  },
-  productPrice: {
-    fontSize: 15,
-    fontWeight: "700",
-    color: "#4CAF50",
-  },
-});

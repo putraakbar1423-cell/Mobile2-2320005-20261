@@ -15,6 +15,12 @@ export const API_ENDPOINTS = {
   UPDATE_PASSWORD: `${API_BASE_URL}/profile/password`,
   UPDATE_PHOTO: `${API_BASE_URL}/profile/photo`,
   DEBUG_UPLOAD: `${API_BASE_URL}/debug-upload`, // Debug endpoint
+  
+  // Modul 13: Produk Endpoints
+  PRODUK: `${API_BASE_URL}/produk`,
+  PRODUK_REFERENSI: `${API_BASE_URL}/produk/referensi`,
+  KATEGORI: `${API_BASE_URL}/produk/kategori`,
+  SATUAN: `${API_BASE_URL}/produk/satuan`,
 };
 
 /**
