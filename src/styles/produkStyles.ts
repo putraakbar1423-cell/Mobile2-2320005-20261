@@ -61,7 +61,7 @@ export const produkStyles = StyleSheet.create({
   },
   productImage: {
     width: '100%',
-    height: CARD_WIDTH,
+    height: 120, // Smaller, fixed height
     borderTopLeftRadius: 12,
     borderTopRightRadius: 12,
     backgroundColor: '#e0e0e0',
@@ -208,7 +208,7 @@ export const produkStyles = StyleSheet.create({
   },
   imagePreview: {
     width: '100%',
-    height: 200,
+    height: 160, // Smaller preview
     borderRadius: 12,
     backgroundColor: '#e0e0e0',
   },
