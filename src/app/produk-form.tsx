@@ -160,15 +160,21 @@ export default function ProdukFormScreen() {
     }
 
     try {
+      console.log('Creating kategori:', newKategoriName.trim());
       const response = await createKategori(newKategoriName.trim());
-      if (response.kategori) {
+      console.log('Kategori response:', response);
+      
+      if (response.success && response.kategori) {
         setKategoriList((prev) => [...prev, response.kategori!]);
         setKategoriId(response.kategori.id);
         setNewKategoriName("");
         setShowKategoriModal(false);
         Alert.alert("Sukses", "Kategori berhasil ditambahkan");
+      } else {
+        Alert.alert("Error", response.message || "Gagal menambahkan kategori");
       }
     } catch (error: any) {
+      console.error('Kategori error:', error);
       Alert.alert("Error", error.message || "Gagal menambahkan kategori");
     }
   };
@@ -180,15 +186,21 @@ export default function ProdukFormScreen() {
     }
 
     try {
+      console.log('Creating satuan:', newSatuanName.trim());
       const response = await createSatuan(newSatuanName.trim());
-      if (response.satuan) {
+      console.log('Satuan response:', response);
+      
+      if (response.success && response.satuan) {
         setSatuanList((prev) => [...prev, response.satuan!]);
         setSatuanId(response.satuan.id);
         setNewSatuanName("");
         setShowSatuanModal(false);
         Alert.alert("Sukses", "Satuan berhasil ditambahkan");
+      } else {
+        Alert.alert("Error", response.message || "Gagal menambahkan satuan");
       }
     } catch (error: any) {
+      console.error('Satuan error:', error);
       Alert.alert("Error", error.message || "Gagal menambahkan satuan");
     }
   };
@@ -222,6 +234,7 @@ export default function ProdukFormScreen() {
 
     try {
       setSubmitting(true);
+      console.log('Submitting produk form...');
 
       const data = {
         nama_produk: namaProduk.trim(),
@@ -233,18 +246,28 @@ export default function ProdukFormScreen() {
         gambar: gambar || undefined,
       };
 
+      console.log('Produk data:', {
+        ...data,
+        gambar: gambar ? 'has image' : 'no image'
+      });
+
       if (isEdit && params.id) {
-        await updateProduk(Number(params.id), data);
+        console.log('Updating produk:', params.id);
+        const response = await updateProduk(Number(params.id), data);
+        console.log('Update response:', response);
         Alert.alert("Sukses", "Produk berhasil diupdate", [
           { text: "OK", onPress: () => router.back() },
         ]);
       } else {
-        await createProduk(data);
+        console.log('Creating new produk');
+        const response = await createProduk(data);
+        console.log('Create response:', response);
         Alert.alert("Sukses", "Produk berhasil ditambahkan", [
           { text: "OK", onPress: () => router.back() },
         ]);
       }
     } catch (error: any) {
+      console.error('Submit produk error:', error);
       Alert.alert("Error", error.message || "Gagal menyimpan produk");
     } finally {
       setSubmitting(false);
