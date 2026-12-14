@@ -7,6 +7,7 @@ import {
   ScrollView,
   ActivityIndicator,
   Alert,
+  Platform,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useState, useEffect } from "react";
@@ -73,6 +74,7 @@ export default function PelangganFormScreen() {
 
     try {
       setSubmitting(true);
+      console.log('Submitting pelanggan...');
 
       const data = {
         nama_pelanggan: namaPelanggan.trim(),
@@ -81,19 +83,41 @@ export default function PelangganFormScreen() {
         email: email.trim() || undefined,
       };
 
+      console.log('Pelanggan data:', data);
+
       if (isEdit && params.id) {
+        console.log('Updating pelanggan:', params.id);
         await updatePelanggan(Number(params.id), data);
-        Alert.alert("Sukses", "Pelanggan berhasil diupdate", [
-          { text: "OK", onPress: () => router.back() },
-        ]);
+        
+        if (Platform.OS === 'web') {
+          window.alert("✅ Sukses: Pelanggan berhasil diupdate");
+          router.back();
+        } else {
+          Alert.alert("Sukses", "Pelanggan berhasil diupdate", [
+            { text: "OK", onPress: () => router.back() },
+          ]);
+        }
       } else {
+        console.log('Creating pelanggan');
         await createPelanggan(data);
-        Alert.alert("Sukses", "Pelanggan berhasil ditambahkan", [
-          { text: "OK", onPress: () => router.back() },
-        ]);
+        
+        if (Platform.OS === 'web') {
+          window.alert("✅ Sukses: Pelanggan berhasil ditambahkan");
+          router.back();
+        } else {
+          Alert.alert("Sukses", "Pelanggan berhasil ditambahkan", [
+            { text: "OK", onPress: () => router.back() },
+          ]);
+        }
       }
     } catch (error: any) {
-      Alert.alert("Error", error.message || "Gagal menyimpan pelanggan");
+      console.error('Submit pelanggan error:', error);
+      const errorMsg = error.message || "Gagal menyimpan pelanggan";
+      if (Platform.OS === 'web') {
+        window.alert("❌ Error: " + errorMsg);
+      } else {
+        Alert.alert("Error", errorMsg);
+      }
     } finally {
       setSubmitting(false);
     }

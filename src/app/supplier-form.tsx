@@ -7,6 +7,7 @@ import {
   ScrollView,
   ActivityIndicator,
   Alert,
+  Platform,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useState, useEffect } from "react";
@@ -73,6 +74,7 @@ export default function SupplierFormScreen() {
 
     try {
       setSubmitting(true);
+      console.log('Submitting supplier...');
 
       const data = {
         nama_supplier: namaSupplier.trim(),
@@ -81,19 +83,41 @@ export default function SupplierFormScreen() {
         email: email.trim() || undefined,
       };
 
+      console.log('Supplier data:', data);
+
       if (isEdit && params.id) {
+        console.log('Updating supplier:', params.id);
         await updateSupplier(Number(params.id), data);
-        Alert.alert("Sukses", "Supplier berhasil diupdate", [
-          { text: "OK", onPress: () => router.back() },
-        ]);
+        
+        if (Platform.OS === 'web') {
+          window.alert("✅ Sukses: Supplier berhasil diupdate");
+          router.back();
+        } else {
+          Alert.alert("Sukses", "Supplier berhasil diupdate", [
+            { text: "OK", onPress: () => router.back() },
+          ]);
+        }
       } else {
+        console.log('Creating supplier');
         await createSupplier(data);
-        Alert.alert("Sukses", "Supplier berhasil ditambahkan", [
-          { text: "OK", onPress: () => router.back() },
-        ]);
+        
+        if (Platform.OS === 'web') {
+          window.alert("✅ Sukses: Supplier berhasil ditambahkan");
+          router.back();
+        } else {
+          Alert.alert("Sukses", "Supplier berhasil ditambahkan", [
+            { text: "OK", onPress: () => router.back() },
+          ]);
+        }
       }
     } catch (error: any) {
-      Alert.alert("Error", error.message || "Gagal menyimpan supplier");
+      console.error('Submit supplier error:', error);
+      const errorMsg = error.message || "Gagal menyimpan supplier";
+      if (Platform.OS === 'web') {
+        window.alert("❌ Error: " + errorMsg);
+      } else {
+        Alert.alert("Error", errorMsg);
+      }
     } finally {
       setSubmitting(false);
     }
