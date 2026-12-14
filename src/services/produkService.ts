@@ -96,6 +96,9 @@ export async function getReferensi(): Promise<ReferensiResponse> {
  */
 export async function createKategori(namaKategori: string): Promise<ProdukResponse> {
   const token = await getToken();
+  
+  console.log('createKategori - Sending request:', { nama_kategori: namaKategori });
+  
   const response = await fetch(API_ENDPOINTS.KATEGORI, {
     method: 'POST',
     headers: {
@@ -109,8 +112,15 @@ export async function createKategori(namaKategori: string): Promise<ProdukRespon
   });
 
   const data = await response.json();
+  console.log('createKategori - Response:', { status: response.status, data });
+  
   if (!response.ok) {
-    throw new Error(data.message || 'Gagal menambahkan kategori');
+    // Handle validation errors (422)
+    if (data.errors) {
+      const errorMessages = Object.values(data.errors).flat().join(', ');
+      throw new Error(errorMessages);
+    }
+    throw new Error(data.message || `Gagal menambahkan kategori (${response.status})`);
   }
 
   return data;
@@ -121,6 +131,9 @@ export async function createKategori(namaKategori: string): Promise<ProdukRespon
  */
 export async function createSatuan(namaSatuan: string): Promise<ProdukResponse> {
   const token = await getToken();
+  
+  console.log('createSatuan - Sending request:', { nama_satuan: namaSatuan });
+  
   const response = await fetch(API_ENDPOINTS.SATUAN, {
     method: 'POST',
     headers: {
@@ -134,8 +147,15 @@ export async function createSatuan(namaSatuan: string): Promise<ProdukResponse> 
   });
 
   const data = await response.json();
+  console.log('createSatuan - Response:', { status: response.status, data });
+  
   if (!response.ok) {
-    throw new Error(data.message || 'Gagal menambahkan satuan');
+    // Handle validation errors (422)
+    if (data.errors) {
+      const errorMessages = Object.values(data.errors).flat().join(', ');
+      throw new Error(errorMessages);
+    }
+    throw new Error(data.message || `Gagal menambahkan satuan (${response.status})`);
   }
 
   return data;
@@ -217,6 +237,16 @@ export async function createProduk(data: {
   };
 }): Promise<ProdukResponse> {
   const token = await getToken();
+  
+  console.log('createProduk - Preparing data:', {
+    nama_produk: data.nama_produk,
+    harga: data.harga,
+    kategori_id: data.kategori_id,
+    satuan_id: data.satuan_id,
+    jumlah_stok: data.jumlah_stok,
+    hasImage: !!data.gambar
+  });
+  
   const formData = new FormData();
 
   formData.append('nama_produk', data.nama_produk);
@@ -234,6 +264,8 @@ export async function createProduk(data: {
     } as any);
   }
 
+  console.log('createProduk - Sending request to:', API_ENDPOINTS.PRODUK);
+
   const response = await fetch(API_ENDPOINTS.PRODUK, {
     method: 'POST',
     headers: {
@@ -244,8 +276,22 @@ export async function createProduk(data: {
   });
 
   const result = await response.json();
+  console.log('createProduk - Response:', { 
+    status: response.status, 
+    success: result.success,
+    message: result.message,
+    errors: result.errors 
+  });
+  
   if (!response.ok) {
-    throw new Error(result.message || 'Gagal menambahkan produk');
+    // Handle validation errors (422)
+    if (result.errors) {
+      const errorMessages = Object.entries(result.errors)
+        .map(([field, messages]: [string, any]) => `${field}: ${messages.join(', ')}`)
+        .join('\n');
+      throw new Error(errorMessages);
+    }
+    throw new Error(result.message || `Gagal menambahkan produk (${response.status})`);
   }
 
   return result;

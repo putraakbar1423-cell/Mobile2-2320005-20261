@@ -86,6 +86,9 @@ export async function createSupplier(data: {
   email?: string;
 }): Promise<SupplierResponse> {
   const token = await getToken();
+  
+  console.log('createSupplier - Sending request:', data);
+  
   const response = await fetch(API_ENDPOINTS.SUPPLIER, {
     method: 'POST',
     headers: {
@@ -97,8 +100,17 @@ export async function createSupplier(data: {
   });
 
   const result = await response.json();
+  console.log('createSupplier - Response:', { status: response.status, result });
+  
   if (!response.ok) {
-    throw new Error(result.message || 'Gagal menambahkan supplier');
+    // Handle validation errors (422)
+    if (result.errors) {
+      const errorMessages = Object.entries(result.errors)
+        .map(([field, messages]: [string, any]) => `${field}: ${messages.join(', ')}`)
+        .join('\n');
+      throw new Error(errorMessages);
+    }
+    throw new Error(result.message || `Gagal menambahkan supplier (${response.status})`);
   }
 
   return result;

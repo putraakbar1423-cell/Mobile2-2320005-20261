@@ -86,6 +86,9 @@ export async function createPelanggan(data: {
   email?: string;
 }): Promise<PelangganResponse> {
   const token = await getToken();
+  
+  console.log('createPelanggan - Sending request:', data);
+  
   const response = await fetch(API_ENDPOINTS.PELANGGAN, {
     method: 'POST',
     headers: {
@@ -97,8 +100,17 @@ export async function createPelanggan(data: {
   });
 
   const result = await response.json();
+  console.log('createPelanggan - Response:', { status: response.status, result });
+  
   if (!response.ok) {
-    throw new Error(result.message || 'Gagal menambahkan pelanggan');
+    // Handle validation errors (422)
+    if (result.errors) {
+      const errorMessages = Object.entries(result.errors)
+        .map(([field, messages]: [string, any]) => `${field}: ${messages.join(', ')}`)
+        .join('\n');
+      throw new Error(errorMessages);
+    }
+    throw new Error(result.message || `Gagal menambahkan pelanggan (${response.status})`);
   }
 
   return result;
