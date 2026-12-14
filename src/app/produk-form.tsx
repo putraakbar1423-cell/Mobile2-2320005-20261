@@ -9,6 +9,7 @@ import {
   ActivityIndicator,
   Alert,
   Modal,
+  Platform,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useState, useEffect } from "react";
@@ -155,12 +156,18 @@ export default function ProdukFormScreen() {
 
   const handleQuickAddKategori = async () => {
     if (!newKategoriName.trim()) {
-      Alert.alert("Error", "Nama kategori tidak boleh kosong");
+      if (Platform.OS === 'web') {
+        window.alert("Error: Nama kategori tidak boleh kosong");
+      } else {
+        Alert.alert("Error", "Nama kategori tidak boleh kosong");
+      }
       return;
     }
 
     try {
       console.log('Creating kategori:', newKategoriName.trim());
+      setSubmitting(true); // Show loading
+      
       const response = await createKategori(newKategoriName.trim());
       console.log('Kategori response:', response);
       
@@ -169,24 +176,47 @@ export default function ProdukFormScreen() {
         setKategoriId(response.kategori.id);
         setNewKategoriName("");
         setShowKategoriModal(false);
-        Alert.alert("Sukses", "Kategori berhasil ditambahkan");
+        
+        if (Platform.OS === 'web') {
+          window.alert("✅ Sukses: Kategori berhasil ditambahkan");
+        } else {
+          Alert.alert("Sukses", "Kategori berhasil ditambahkan");
+        }
       } else {
-        Alert.alert("Error", response.message || "Gagal menambahkan kategori");
+        const errorMsg = response.message || "Gagal menambahkan kategori";
+        if (Platform.OS === 'web') {
+          window.alert("❌ Error: " + errorMsg);
+        } else {
+          Alert.alert("Error", errorMsg);
+        }
       }
     } catch (error: any) {
       console.error('Kategori error:', error);
-      Alert.alert("Error", error.message || "Gagal menambahkan kategori");
+      const errorMsg = error.message || "Gagal menambahkan kategori";
+      if (Platform.OS === 'web') {
+        window.alert("❌ Error: " + errorMsg);
+      } else {
+        Alert.alert("Error", errorMsg);
+      }
+    } finally {
+      setSubmitting(false);
     }
   };
 
   const handleQuickAddSatuan = async () => {
     if (!newSatuanName.trim()) {
-      Alert.alert("Error", "Nama satuan tidak boleh kosong");
+      if (Platform.OS === 'web') {
+        window.alert("Error: Nama satuan tidak boleh kosong");
+      } else {
+        Alert.alert("Error", "Nama satuan tidak boleh kosong");
+      }
       return;
     }
 
     try {
       console.log('Creating satuan:', newSatuanName.trim());
+      setSubmitting(true); // Show loading
+      
       const response = await createSatuan(newSatuanName.trim());
       console.log('Satuan response:', response);
       
@@ -195,13 +225,30 @@ export default function ProdukFormScreen() {
         setSatuanId(response.satuan.id);
         setNewSatuanName("");
         setShowSatuanModal(false);
-        Alert.alert("Sukses", "Satuan berhasil ditambahkan");
+        
+        if (Platform.OS === 'web') {
+          window.alert("✅ Sukses: Satuan berhasil ditambahkan");
+        } else {
+          Alert.alert("Sukses", "Satuan berhasil ditambahkan");
+        }
       } else {
-        Alert.alert("Error", response.message || "Gagal menambahkan satuan");
+        const errorMsg = response.message || "Gagal menambahkan satuan";
+        if (Platform.OS === 'web') {
+          window.alert("❌ Error: " + errorMsg);
+        } else {
+          Alert.alert("Error", errorMsg);
+        }
       }
     } catch (error: any) {
       console.error('Satuan error:', error);
-      Alert.alert("Error", error.message || "Gagal menambahkan satuan");
+      const errorMsg = error.message || "Gagal menambahkan satuan";
+      if (Platform.OS === 'web') {
+        window.alert("❌ Error: " + errorMsg);
+      } else {
+        Alert.alert("Error", errorMsg);
+      }
+    } finally {
+      setSubmitting(false);
     }
   };
 
@@ -255,20 +302,37 @@ export default function ProdukFormScreen() {
         console.log('Updating produk:', params.id);
         const response = await updateProduk(Number(params.id), data);
         console.log('Update response:', response);
-        Alert.alert("Sukses", "Produk berhasil diupdate", [
-          { text: "OK", onPress: () => router.back() },
-        ]);
+        
+        if (Platform.OS === 'web') {
+          window.alert("✅ Sukses: Produk berhasil diupdate");
+          router.back();
+        } else {
+          Alert.alert("Sukses", "Produk berhasil diupdate", [
+            { text: "OK", onPress: () => router.back() },
+          ]);
+        }
       } else {
         console.log('Creating new produk');
         const response = await createProduk(data);
         console.log('Create response:', response);
-        Alert.alert("Sukses", "Produk berhasil ditambahkan", [
-          { text: "OK", onPress: () => router.back() },
-        ]);
+        
+        if (Platform.OS === 'web') {
+          window.alert("✅ Sukses: Produk berhasil ditambahkan");
+          router.back();
+        } else {
+          Alert.alert("Sukses", "Produk berhasil ditambahkan", [
+            { text: "OK", onPress: () => router.back() },
+          ]);
+        }
       }
     } catch (error: any) {
       console.error('Submit produk error:', error);
-      Alert.alert("Error", error.message || "Gagal menyimpan produk");
+      const errorMsg = error.message || "Gagal menyimpan produk";
+      if (Platform.OS === 'web') {
+        window.alert("❌ Error: " + errorMsg);
+      } else {
+        Alert.alert("Error", errorMsg);
+      }
     } finally {
       setSubmitting(false);
     }
@@ -522,8 +586,13 @@ export default function ProdukFormScreen() {
               <TouchableOpacity
                 style={[produkStyles.modalButton, produkStyles.modalButtonPrimary]}
                 onPress={handleQuickAddKategori}
+                disabled={submitting}
               >
-                <Text style={produkStyles.modalButtonText}>Simpan</Text>
+                {submitting ? (
+                  <ActivityIndicator color="#fff" size="small" />
+                ) : (
+                  <Text style={produkStyles.modalButtonText}>Simpan</Text>
+                )}
               </TouchableOpacity>
             </View>
           </View>
@@ -560,8 +629,13 @@ export default function ProdukFormScreen() {
               <TouchableOpacity
                 style={[produkStyles.modalButton, produkStyles.modalButtonPrimary]}
                 onPress={handleQuickAddSatuan}
+                disabled={submitting}
               >
-                <Text style={produkStyles.modalButtonText}>Simpan</Text>
+                {submitting ? (
+                  <ActivityIndicator color="#fff" size="small" />
+                ) : (
+                  <Text style={produkStyles.modalButtonText}>Simpan</Text>
+                )}
               </TouchableOpacity>
             </View>
           </View>

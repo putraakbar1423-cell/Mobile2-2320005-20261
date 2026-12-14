@@ -405,3 +405,9 @@ export async function uploadProfilePhotoApi(
 export async function updateStoredUser(user: UserData): Promise<void> {
   await AsyncStorage.setItem(AUTH_USER_KEY, JSON.stringify(user));
 }
+
+// 10. Get Token Only (for API calls)
+export async function getToken(): Promise<string | null> {
+  const token = await AsyncStorage.getItem(AUTH_TOKEN_KEY);
+  return token;
+}
