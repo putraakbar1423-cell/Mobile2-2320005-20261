@@ -21,6 +21,10 @@ export const API_ENDPOINTS = {
   PRODUK_REFERENSI: `${API_BASE_URL}/produk/referensi`,
   KATEGORI: `${API_BASE_URL}/produk/kategori`,
   SATUAN: `${API_BASE_URL}/produk/satuan`,
+  
+  // Modul 13: Pelanggan & Supplier Endpoints
+  PELANGGAN: `${API_BASE_URL}/pelanggan`,
+  SUPPLIER: `${API_BASE_URL}/supplier`,
 };
 
 /**
