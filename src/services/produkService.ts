@@ -256,7 +256,7 @@ export async function createProduk(data: {
   formData.append('satuan_id', data.satuan_id.toString());
   formData.append('jumlah_stok', data.jumlah_stok.toString());
 
-  // ONLY append gambar if it exists and is valid
+  // Handle image upload - WEB vs MOBILE
   if (data.gambar && data.gambar.uri) {
     console.log('createProduk - Adding image to FormData:', {
       uri: data.gambar.uri.substring(0, 50),
@@ -264,11 +264,27 @@ export async function createProduk(data: {
       type: data.gambar.type
     });
     
-    formData.append('gambar', {
-      uri: data.gambar.uri,
-      name: data.gambar.name,
-      type: data.gambar.type,
-    } as any);
+    // Check if running on web
+    if (data.gambar.uri.startsWith('blob:') || data.gambar.uri.startsWith('http')) {
+      // WEB: Fetch the blob and append as File
+      try {
+        const response = await fetch(data.gambar.uri);
+        const blob = await response.blob();
+        formData.append('gambar', blob, data.gambar.name);
+        console.log('createProduk - Web: Image converted to Blob');
+      } catch (error) {
+        console.error('createProduk - Failed to fetch blob:', error);
+        throw new Error('Gagal memproses gambar');
+      }
+    } else {
+      // MOBILE: Use standard format
+      formData.append('gambar', {
+        uri: data.gambar.uri,
+        name: data.gambar.name,
+        type: data.gambar.type,
+      } as any);
+      console.log('createProduk - Mobile: Image added as object');
+    }
   } else {
     console.log('createProduk - No image provided, skipping gambar field');
   }
@@ -326,6 +342,13 @@ export async function updateProduk(
   }
 ): Promise<ProdukResponse> {
   const token = await getToken();
+  
+  console.log('updateProduk - Preparing data:', {
+    id,
+    nama_produk: data.nama_produk,
+    hasImage: !!data.gambar
+  });
+  
   const formData = new FormData();
 
   formData.append('_method', 'PUT'); // Laravel method spoofing
@@ -336,12 +359,31 @@ export async function updateProduk(
   formData.append('satuan_id', data.satuan_id.toString());
   formData.append('jumlah_stok', data.jumlah_stok.toString());
 
-  if (data.gambar) {
-    formData.append('gambar', {
-      uri: data.gambar.uri,
-      name: data.gambar.name,
-      type: data.gambar.type,
-    } as any);
+  // Handle image upload - WEB vs MOBILE
+  if (data.gambar && data.gambar.uri) {
+    console.log('updateProduk - Adding image to FormData');
+    
+    // Check if running on web
+    if (data.gambar.uri.startsWith('blob:') || data.gambar.uri.startsWith('http')) {
+      // WEB: Fetch the blob and append as File
+      try {
+        const response = await fetch(data.gambar.uri);
+        const blob = await response.blob();
+        formData.append('gambar', blob, data.gambar.name);
+        console.log('updateProduk - Web: Image converted to Blob');
+      } catch (error) {
+        console.error('updateProduk - Failed to fetch blob:', error);
+        throw new Error('Gagal memproses gambar');
+      }
+    } else {
+      // MOBILE: Use standard format
+      formData.append('gambar', {
+        uri: data.gambar.uri,
+        name: data.gambar.name,
+        type: data.gambar.type,
+      } as any);
+      console.log('updateProduk - Mobile: Image added as object');
+    }
   }
 
   const response = await fetch(`${API_ENDPOINTS.PRODUK}/${id}`, {
@@ -354,7 +396,21 @@ export async function updateProduk(
   });
 
   const result = await response.json();
+  console.log('updateProduk - Response:', { 
+    status: response.status, 
+    success: result.success,
+    message: result.message,
+    errors: result.errors 
+  });
+  
   if (!response.ok) {
+    // Handle validation errors (422)
+    if (result.errors) {
+      const errorMessages = Object.entries(result.errors)
+        .map(([field, messages]: [string, any]) => `${field}: ${messages.join(', ')}`)
+        .join('\n');
+      throw new Error(errorMessages);
+    }
     throw new Error(result.message || 'Gagal mengupdate produk');
   }
 
