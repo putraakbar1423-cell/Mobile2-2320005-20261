@@ -256,12 +256,21 @@ export async function createProduk(data: {
   formData.append('satuan_id', data.satuan_id.toString());
   formData.append('jumlah_stok', data.jumlah_stok.toString());
 
-  if (data.gambar) {
+  // ONLY append gambar if it exists and is valid
+  if (data.gambar && data.gambar.uri) {
+    console.log('createProduk - Adding image to FormData:', {
+      uri: data.gambar.uri.substring(0, 50),
+      name: data.gambar.name,
+      type: data.gambar.type
+    });
+    
     formData.append('gambar', {
       uri: data.gambar.uri,
       name: data.gambar.name,
       type: data.gambar.type,
     } as any);
+  } else {
+    console.log('createProduk - No image provided, skipping gambar field');
   }
 
   console.log('createProduk - Sending request to:', API_ENDPOINTS.PRODUK);
