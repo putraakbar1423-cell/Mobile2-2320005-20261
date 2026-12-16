@@ -271,10 +271,10 @@ export async function createProduk(data: {
         const response = await fetch(data.gambar.uri);
         const blob = await response.blob();
         formData.append('gambar', blob, data.gambar.name);
-        console.log('createProduk - Web: Image converted to Blob');
+        console.log('createProduk - Web: Image converted to Blob, size:', blob.size);
       } catch (error) {
         console.error('createProduk - Failed to fetch blob:', error);
-        throw new Error('Gagal memproses gambar');
+        throw new Error('Gagal memproses gambar. Pastikan gambar valid.');
       }
     } else {
       // MOBILE: Use standard format
@@ -291,35 +291,58 @@ export async function createProduk(data: {
 
   console.log('createProduk - Sending request to:', API_ENDPOINTS.PRODUK);
 
-  const response = await fetch(API_ENDPOINTS.PRODUK, {
-    method: 'POST',
-    headers: {
-      'Authorization': `Bearer ${token}`,
-      'Accept': 'application/json',
-    },
-    body: formData,
-  });
+  try {
+    const response = await fetch(API_ENDPOINTS.PRODUK, {
+      method: 'POST',
+      headers: {
+        'Authorization': `Bearer ${token}`,
+        'Accept': 'application/json',
+      },
+      body: formData,
+    });
 
-  const result = await response.json();
-  console.log('createProduk - Response:', { 
-    status: response.status, 
-    success: result.success,
-    message: result.message,
-    errors: result.errors 
-  });
-  
-  if (!response.ok) {
-    // Handle validation errors (422)
-    if (result.errors) {
-      const errorMessages = Object.entries(result.errors)
-        .map(([field, messages]: [string, any]) => `${field}: ${messages.join(', ')}`)
-        .join('\n');
-      throw new Error(errorMessages);
+    console.log('createProduk - Response status:', response.status);
+    console.log('createProduk - Response headers:', {
+      contentType: response.headers.get('content-type'),
+      contentLength: response.headers.get('content-length')
+    });
+
+    // Try to parse response
+    let result: any;
+    const contentType = response.headers.get('content-type') || '';
+    
+    if (contentType.includes('application/json')) {
+      result = await response.json();
+      console.log('createProduk - Response body:', result);
+    } else {
+      const text = await response.text();
+      console.error('createProduk - Non-JSON response:', text.substring(0, 500));
+      throw new Error(`Server error: Response bukan JSON. Status: ${response.status}`);
     }
-    throw new Error(result.message || `Gagal menambahkan produk (${response.status})`);
-  }
+    
+    if (!response.ok) {
+      // Handle validation errors (422)
+      if (result.errors) {
+        const errorMessages = Object.entries(result.errors)
+          .map(([field, messages]: [string, any]) => `${field}: ${messages.join(', ')}`)
+          .join('\n');
+        throw new Error(errorMessages);
+      }
+      throw new Error(result.message || `Server error (${response.status}): ${result.error || 'Unknown error'}`);
+    }
 
-  return result;
+    return result;
+  } catch (error: any) {
+    console.error('createProduk - Catch error:', error);
+    
+    // Network error
+    if (error.message === 'Failed to fetch' || error.message.includes('Network')) {
+      throw new Error('Koneksi gagal. Periksa internet Anda atau coba lagi.');
+    }
+    
+    // Re-throw other errors
+    throw error;
+  }
 }
 
 /**
@@ -370,10 +393,10 @@ export async function updateProduk(
         const response = await fetch(data.gambar.uri);
         const blob = await response.blob();
         formData.append('gambar', blob, data.gambar.name);
-        console.log('updateProduk - Web: Image converted to Blob');
+        console.log('updateProduk - Web: Image converted to Blob, size:', blob.size);
       } catch (error) {
         console.error('updateProduk - Failed to fetch blob:', error);
-        throw new Error('Gagal memproses gambar');
+        throw new Error('Gagal memproses gambar. Pastikan gambar valid.');
       }
     } else {
       // MOBILE: Use standard format
@@ -386,35 +409,56 @@ export async function updateProduk(
     }
   }
 
-  const response = await fetch(`${API_ENDPOINTS.PRODUK}/${id}`, {
-    method: 'POST', // Using POST with _method=PUT for FormData compatibility
-    headers: {
-      'Authorization': `Bearer ${token}`,
-      'Accept': 'application/json',
-    },
-    body: formData,
-  });
+  console.log('updateProduk - Sending request to:', `${API_ENDPOINTS.PRODUK}/${id}`);
 
-  const result = await response.json();
-  console.log('updateProduk - Response:', { 
-    status: response.status, 
-    success: result.success,
-    message: result.message,
-    errors: result.errors 
-  });
-  
-  if (!response.ok) {
-    // Handle validation errors (422)
-    if (result.errors) {
-      const errorMessages = Object.entries(result.errors)
-        .map(([field, messages]: [string, any]) => `${field}: ${messages.join(', ')}`)
-        .join('\n');
-      throw new Error(errorMessages);
+  try {
+    const response = await fetch(`${API_ENDPOINTS.PRODUK}/${id}`, {
+      method: 'POST', // Using POST with _method=PUT for FormData compatibility
+      headers: {
+        'Authorization': `Bearer ${token}`,
+        'Accept': 'application/json',
+      },
+      body: formData,
+    });
+
+    console.log('updateProduk - Response status:', response.status);
+
+    // Try to parse response
+    let result: any;
+    const contentType = response.headers.get('content-type') || '';
+    
+    if (contentType.includes('application/json')) {
+      result = await response.json();
+      console.log('updateProduk - Response body:', result);
+    } else {
+      const text = await response.text();
+      console.error('updateProduk - Non-JSON response:', text.substring(0, 500));
+      throw new Error(`Server error: Response bukan JSON. Status: ${response.status}`);
     }
-    throw new Error(result.message || 'Gagal mengupdate produk');
-  }
+    
+    if (!response.ok) {
+      // Handle validation errors (422)
+      if (result.errors) {
+        const errorMessages = Object.entries(result.errors)
+          .map(([field, messages]: [string, any]) => `${field}: ${messages.join(', ')}`)
+          .join('\n');
+        throw new Error(errorMessages);
+      }
+      throw new Error(result.message || `Server error (${response.status}): ${result.error || 'Unknown error'}`);
+    }
 
-  return result;
+    return result;
+  } catch (error: any) {
+    console.error('updateProduk - Catch error:', error);
+    
+    // Network error
+    if (error.message === 'Failed to fetch' || error.message.includes('Network')) {
+      throw new Error('Koneksi gagal. Periksa internet Anda atau coba lagi.');
+    }
+    
+    // Re-throw other errors
+    throw error;
+  }
 }
 
 /**
