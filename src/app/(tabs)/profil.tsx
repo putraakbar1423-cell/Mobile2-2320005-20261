@@ -22,6 +22,7 @@ import {
   Alert as RNAlert,
   KeyboardAvoidingView,
   Platform,
+  RefreshControl,
   ScrollView,
   StyleSheet,
   Text,
@@ -40,6 +41,7 @@ export default function ProfilScreen() {
   const [user, setUser] = useState<UserData | null>(null);
   const [activeTab, setActiveTab] = useState<"profil" | "password">("profil");
   const [isLoading, setIsLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
   const { alert, showError, showSuccess, showWarning, showInfo, hideAlert } = useAlert();
   
   console.log('ProfilScreen state:', { user: user?.name, isLoading, activeTab });
@@ -413,6 +415,35 @@ export default function ProfilScreen() {
     }
   };
 
+  const onRefresh = useCallback(async () => {
+    setRefreshing(true);
+    try {
+      const session = await getAuthSession();
+      if (!session?.token) {
+        showError("Sesi Anda telah berakhir. Silakan login kembali.");
+        setTimeout(() => router.replace("/login"), 1500);
+        return;
+      }
+      
+      // Fetch fresh data from server
+      const fresh = await fetchProfileApi(session.token);
+      if (fresh.user) {
+        fillProfileForm(fresh.user);
+        await updateStoredUser(fresh.user);
+        showSuccess("Profil berhasil direfresh ✨");
+      }
+    } catch (error: any) {
+      console.error('Refresh error:', error);
+      showError(
+        error instanceof Error 
+          ? error.message 
+          : "Gagal refresh profil. Silakan coba lagi."
+      );
+    } finally {
+      setRefreshing(false);
+    }
+  }, [showError, showSuccess]);
+
   return (
     <SafeView style={styles.container} {...(Platform.OS !== 'web' && { edges: ["top"] })}>
       <Alert
@@ -442,6 +473,14 @@ export default function ProfilScreen() {
           style={styles.scrollView}
           contentContainerStyle={styles.scrollContent}
           showsVerticalScrollIndicator={false}
+          refreshControl={
+            <RefreshControl 
+              refreshing={refreshing} 
+              onRefresh={onRefresh}
+              colors={['#4CAF50']}
+              tintColor="#4CAF50"
+            />
+          }
         >
           {/* Profile Header Card */}
           <View style={styles.profileCard}>
